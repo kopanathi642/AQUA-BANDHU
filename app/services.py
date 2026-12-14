@@ -131,7 +131,10 @@ def get_overview() -> Dict[str, Any]:
 
 def get_marketplace() -> Dict[str, Any]:
     with read_session() as conn:
-        listings = rows_to_dicts(conn.execute("SELECT * FROM listings ORDER BY id ASC").fetchall())
+        # Join the live inventory row so the Buyer site shows each lot's real size and storage temperature.
+        listings = rows_to_dicts(conn.execute(
+            "SELECT l.*, i.total_kg AS lot_total_kg, i.reserved_kg AS lot_reserved_kg, i.temp_c AS storage_temp_c "
+            "FROM listings l LEFT JOIN inventory i ON i.name = l.product_name ORDER BY l.id ASC").fetchall())
         prices = rows_to_dicts(conn.execute("SELECT * FROM market_prices").fetchall())
     return {"listings": listings, "market_prices": prices}
 
