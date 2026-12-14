@@ -1,4 +1,4 @@
-/* Aqua Bandhu FX Engine: 3D Tilt + Glare, Counter Roll-up, Scroll Reveal & Ocean Particle Canvas */
+/* Aqua Bandhu — Subtle Enterprise Motion Engine */
 (function () {
   function attachTilt(selector = ".tilt-card") {
     document.querySelectorAll(selector).forEach((card) => {
@@ -16,10 +16,10 @@
         const rect = card.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width;
         const y = (e.clientY - rect.top) / rect.height;
-        const rx = (0.5 - y) * 8;
-        const ry = (x - 0.5) * 10;
-        card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-5px)`;
-        glare.style.background = `radial-gradient(circle at ${x * 100}% ${y * 100}%, rgba(255,255,255,0.22), transparent 58%)`;
+        const rx = (0.5 - y) * 3.5;
+        const ry = (x - 0.5) * 4.5;
+        card.style.transform = `perspective(1100px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-3px)`;
+        glare.style.background = `radial-gradient(circle at ${x * 100}% ${y * 100}%, rgba(255,255,255,0.12), transparent 55%)`;
         glare.style.opacity = "1";
       });
 
@@ -37,7 +37,7 @@
       const prefix = el.dataset.prefix || "";
       const suffix = el.dataset.suffix || "";
       const decimals = Number(el.dataset.decimals || 0);
-      const duration = 850;
+      const duration = 680;
       const start = performance.now();
 
       function tick(now) {
@@ -56,7 +56,7 @@
 
   function staggerReveal(selector = ".reveal") {
     document.querySelectorAll(selector).forEach((el, i) => {
-      el.style.animationDelay = `${Math.min(i * 65, 520)}ms`;
+      el.style.animationDelay = `${Math.min(i * 45, 360)}ms`;
       el.classList.add("revealed");
     });
   }
@@ -66,9 +66,8 @@
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     let w = 0, h = 0;
-    const mouse = { x: -999, y: -999 };
     const dots = [];
-    const COUNT = 54;
+    const COUNT = 34;
 
     function resize() {
       w = canvas.width = window.innerWidth;
@@ -76,15 +75,14 @@
     }
     resize();
     window.addEventListener("resize", resize);
-    window.addEventListener("mousemove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
 
     for (let i = 0; i < COUNT; i++) {
       dots.push({
         x: Math.random() * w,
         y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: (Math.random() - 0.5) * 0.45,
-        r: Math.random() * 1.9 + 0.8,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: (Math.random() - 0.5) * 0.25,
+        r: Math.random() * 1.4 + 0.6,
       });
     }
 
@@ -96,33 +94,22 @@
         d.y += d.vy;
         if (d.x < 0 || d.x > w) d.vx *= -1;
         if (d.y < 0 || d.y > h) d.vy *= -1;
-
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
+        ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
         ctx.fill();
 
         for (let j = i + 1; j < dots.length; j++) {
           const d2 = dots[j];
           const dist = Math.hypot(d.x - d2.x, d.y - d2.y);
-          if (dist < 130) {
+          if (dist < 140) {
             ctx.beginPath();
             ctx.moveTo(d.x, d.y);
             ctx.lineTo(d2.x, d2.y);
-            ctx.strokeStyle = `rgba(45, 212, 191, ${(1 - dist / 130) * 0.16})`;
-            ctx.lineWidth = 0.8;
+            ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - dist / 140) * 0.14})`;
+            ctx.lineWidth = 0.7;
             ctx.stroke();
           }
-        }
-
-        const mDist = Math.hypot(d.x - mouse.x, d.y - mouse.y);
-        if (mDist < 160) {
-          ctx.beginPath();
-          ctx.moveTo(d.x, d.y);
-          ctx.lineTo(mouse.x, mouse.y);
-          ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - mDist / 160) * 0.34})`;
-          ctx.lineWidth = 1;
-          ctx.stroke();
         }
       }
       requestAnimationFrame(draw);

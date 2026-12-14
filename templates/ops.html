@@ -3,70 +3,70 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aqua Bandhu Ops — AI Cold-Chain Command Center</title>
+  <title>Aqua Bandhu Operations — Simple Command Workspace</title>
   <link rel="stylesheet" href="/static/css/ops.css" />
   <link rel="stylesheet" href="/static/css/fx.css" />
 </head>
 <body>
-  <canvas id="ocean-canvas"></canvas>
-  <div class="aurora-orb" style="width:420px;height:420px;background:#0ea5e9;top:-120px;right:10%"></div>
-  <div class="aurora-orb" style="width:360px;height:360px;background:#14b8a6;bottom:-100px;left:18%;animation-delay:-6s"></div>
-  <aside class="sidebar" style="z-index:20">
+  <header class="navbar">
     <a class="brand" href="/">
-      <div class="brand-icon">AI</div>
+      <div class="brand-mark">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-3 5-3 7 0s5 3 7 0 5-3 6-1"/><path d="M2 17c2-3 5-3 7 0s5 3 7 0 5-3 6-1"/></svg>
+      </div>
       <div>
-        <h1>Aqua Bandhu Ops</h1>
-        <span>Cold-Chain Mission Control</span>
+        <h1>Aqua Bandhu</h1>
+        <span>Operations</span>
       </div>
     </a>
 
-    <div>
-      <div class="nav-group-label">Command</div>
-      <div class="side-nav">
-        <button class="side-btn active" data-tab="overview">Overview</button>
-        <button class="side-btn" data-tab="orders"><span>Orders Pipeline</span><span id="nav-orders-count" class="side-badge">0</span></button>
-        <button class="side-btn" data-tab="agents">7-Agent AI Mesh</button>
+    <nav class="nav-links">
+      <button class="nav-pill active" data-tab="home">Home</button>
+      <button class="nav-pill" data-tab="orders">Orders <span id="nav-orders-count" class="pill-count">0</span></button>
+      <button class="nav-pill" data-tab="stock">Stock</button>
+      <button class="nav-pill" data-tab="more">More</button>
+    </nav>
+
+    <div class="nav-right">
+      <div id="sync-chip" class="sync-chip offline">
+        <span class="sync-dot"></span>
+        <span id="sync-text">Connecting...</span>
       </div>
+      <button class="btn-top btn-shimmer" onclick="openStockModal()">+ Add Stock</button>
+      <a class="buyer-link" href="/buyer" target="_blank">Buyer Site ↗</a>
     </div>
+  </header>
 
-    <div>
-      <div class="nav-group-label">Warehouse &amp; Fleet</div>
-      <div class="side-nav">
-        <button class="side-btn" data-tab="inventory">Cold Storage</button>
-        <button class="side-btn" data-tab="shipments"><span>Fleet &amp; GPS</span><span id="nav-ship-count" class="side-badge">0</span></button>
-        <button class="side-btn" data-tab="farms">Farms &amp; Ponds</button>
+  <main id="ops-root" class="container"></main>
+
+  <!-- Simple Add Stock Modal -->
+  <div id="stock-modal" class="modal-backdrop">
+    <form class="modal" onsubmit="submitStockIn(event)">
+      <div>
+        <h3>Add New Stock</h3>
+        <p style="font-size:12.8px;color:var(--muted);margin-top:2px">Stock you add here shows up live on the Buyer website.</p>
       </div>
-    </div>
-
-    <div>
-      <div class="nav-group-label">Intelligence</div>
-      <div class="side-nav">
-        <button class="side-btn" data-tab="procurement">Procurement</button>
-        <button class="side-btn" data-tab="prices">Market Prices</button>
-        <button class="side-btn" data-tab="audit">Audit Ledger</button>
+      <div class="field">
+        <label>Seafood Item</label>
+        <select id="modal-product" name="product_name"></select>
       </div>
-    </div>
-
-    <div class="sidebar-footer">
-      <a class="ext-link" href="/buyer" target="_blank">Open Buyer Site ↗</a>
-      <a class="ext-link secondary" href="/split">Side-by-Side Sync</a>
-    </div>
-  </aside>
-
-  <main class="main" style="position:relative;z-index:10">
-    <header class="topbar">
-      <div class="page-title">
-        <h2 id="page-h2">Command Overview</h2>
-        <p id="page-sub">Real-time supply chain telemetry &amp; 7-agent AI stream</p>
+      <div class="field">
+        <label>Quantity (kg)</label>
+        <input type="number" name="quantity_kg" min="1" value="500" required />
       </div>
-      <div id="sync-pill" class="sync-pill offline">
-        <span class="pulse-dot"></span>
-        <span id="sync-text">CONNECTING...</span>
+      <div class="field">
+        <label>Farm Source</label>
+        <input type="text" name="farm_source" value="Farm - Kakinada" required />
       </div>
-    </header>
-
-    <section id="ops-content" class="content"></section>
-  </main>
+      <div class="field">
+        <label>Storage Location</label>
+        <select id="modal-location" name="storage_location_id"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" onclick="closeStockModal()">Cancel</button>
+        <button type="submit" class="btn-primary btn-shimmer">Add Stock</button>
+      </div>
+    </form>
+  </div>
 
   <div id="toast-container"></div>
   <script src="/static/js/fx.js"></script>

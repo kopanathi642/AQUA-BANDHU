@@ -95,7 +95,7 @@ function renderMarketplace() {
   });
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="section-card" style="grid-column:1/-1;text-align:center;color:var(--muted)">No seafood listings match your filter.</div>`;
+    grid.innerHTML = `<div class="section-card" style="grid-column:1/-1;text-align:center;color:var(--muted)">No seafood lots match your current filter.</div>`;
     return;
   }
 
@@ -109,19 +109,17 @@ function renderMarketplace() {
           <img src="${imgUrl}" alt="${item.product_name}" loading="lazy" onerror="this.src='/static/assets/vannamei_prawns.jpg'" />
           <div class="photo-overlay"></div>
           <div class="photo-badges">
-            <span class="frost-pill">❄ -2.1°C Verified</span>
-            <span class="live-stock-pill">${fmtNum(item.available_kg)} kg live</span>
+            <span class="frost-pill">-2.1°C Cold Chain</span>
+            <span class="live-stock-pill">${fmtNum(item.available_kg)} kg</span>
           </div>
           <div class="photo-caption">
-            <span class="origin">📍 ${item.location}</span>
-            <span class="grade">Export Grade</span>
+            <span>${item.location}</span>
+            <span class="grade">Export Grade A</span>
           </div>
         </div>
         <div class="card-body">
           <div>
-            <div class="card-title-row">
-              <div class="card-title">${item.product_name}</div>
-            </div>
+            <div class="card-title">${item.product_name}</div>
             <div class="card-species">${item.species}</div>
           </div>
           <div class="meta-row">
@@ -129,13 +127,13 @@ function renderMarketplace() {
             <span class="meta-chip">Min ${fmtNum(item.min_order_kg || 50)} kg</span>
           </div>
           <div class="stock-bar-wrap">
-            <div class="stock-bar-top"><span>Cold Storage Availability</span><span>${pct}%</span></div>
+            <div class="stock-bar-top"><span>Lot Availability</span><span>${pct}%</span></div>
             <div class="stock-bar"><div class="stock-bar-fill" style="width:${pct}%"></div></div>
           </div>
           <div class="card-footer">
             <div>
               <span class="price-val">${fmtINR(item.price_per_kg)}</span>
-              <span class="price-unit">per kg · cold-chain</span>
+              <span class="price-unit">per kg · FOB</span>
             </div>
             <button class="btn-buy btn-shimmer" onclick="openCheckout('${item.id}')">Buy Now</button>
           </div>
@@ -143,6 +141,7 @@ function renderMarketplace() {
       </article>`;
     })
     .join("");
+
   if (window.AquaFX) {
     window.AquaFX.attachTilt(".product-card");
     window.AquaFX.staggerReveal("#market-grid .reveal");
@@ -171,7 +170,7 @@ function renderOrders() {
         <div class="ot-head">
           <div>
             <div class="ot-title">Order #${o.order_number} · ${o.product_name} (${fmtNum(o.quantity_kg)} kg)</div>
-            <div class="ot-meta">${o.buyer_name} · Total: <strong>${fmtINR(o.total_amount)}</strong> · Carrier: ${o.truck_id || "Assigning..."} · ETA: ${o.eta || "Pending"}</div>
+            <div class="ot-meta">${o.buyer_name} · Total <strong>${fmtINR(o.total_amount)}</strong> · Carrier ${o.truck_id || "Assigning"} · ETA ${o.eta || "Pending"}</div>
           </div>
           <span class="badge ${badgeCls}">${o.status}</span>
         </div>
@@ -202,7 +201,7 @@ function renderPrices() {
       <td>${fmtINR(p.market_price)}/kg</td>
       <td>${fmtINR(p.farm_gate_price)}/kg</td>
       <td>${fmtINR(p.global_price)}/kg</td>
-      <td style="font-weight:800;color:${p.trend === "up" ? "var(--success)" : "var(--danger)"}">${p.change_7d}</td>
+      <td style="font-weight:700;color:${p.trend === "up" ? "var(--success)" : "var(--danger)"}">${p.change_7d}</td>
       <td>${p.source}</td>
     </tr>`
     )
@@ -223,7 +222,7 @@ window.openCheckout = function (id) {
   if (!item) return;
   buyerState.selectedListing = item;
   document.getElementById("co-photo").src = item.image_url || getFallbackPhoto(item.product_name);
-  document.getElementById("co-title").textContent = `Order ${item.product_name}`;
+  document.getElementById("co-title").textContent = `${item.product_name}`;
   document.getElementById("co-meta").textContent = `${item.farm_name || "Verified Farm"} · ${fmtINR(item.price_per_kg)}/kg · ${fmtNum(item.available_kg)} kg available`;
   const qtyInput = document.getElementById("co-qty");
   qtyInput.value = Math.min(200, item.available_kg);
@@ -246,7 +245,9 @@ window.closeCheckout = function () {
 function updateSummaryTotal() {
   if (!buyerState.selectedListing) return;
   const qty = Number(document.getElementById("co-qty").value || 0);
-  document.getElementById("co-total").textContent = fmtINR(qty * Number(buyerState.selectedListing.price_per_kg));
+  const sub = qty * Number(buyerState.selectedListing.price_per_kg);
+  document.getElementById("co-sub").textContent = fmtINR(sub);
+  document.getElementById("co-total").textContent = fmtINR(sub);
 }
 
 window.submitOrder = async function (event) {
@@ -266,7 +267,7 @@ window.submitOrder = async function (event) {
       }),
     });
     window.closeCheckout();
-    toast(`Order #${res.order.order_number} confirmed — dispatched live to AI Ops Console!`);
+    toast(`Order #${res.order.order_number} confirmed — dispatched live to Operations Console`);
     switchTab("orders");
     await loadBuyerData();
   } catch (err) {
@@ -282,17 +283,17 @@ function connectWS() {
 
   ws.onopen = () => {
     chip.classList.remove("offline");
-    txt.textContent = "Live Sync with Ops";
+    txt.textContent = "Live Sync Connected";
   };
 
   ws.onmessage = (evt) => {
     try {
       const msg = JSON.parse(evt.data);
       if (msg.type === "inventory_updated") {
-        toast(`Ops restocked +${fmtNum(msg.data.quantity_added || 0)} kg of ${msg.data.product_name}`);
+        toast(`Inventory updated: +${fmtNum(msg.data.quantity_added || 0)} kg ${msg.data.product_name}`);
         loadBuyerData().catch(() => {});
       } else if (msg.type === "order_updated") {
-        toast(`Order #${msg.data.order_number} → ${msg.data.status}`);
+        toast(`Order #${msg.data.order_number} status updated to ${msg.data.status}`);
         loadBuyerData().catch(() => {});
       } else if (["order_created", "refresh_all"].includes(msg.type)) {
         loadBuyerData().catch(() => {});

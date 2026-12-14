@@ -1,37 +1,40 @@
-/* Shared Premium Motion & Effects Layer */
+/* Aqua Bandhu — Enterprise Motion & Micro-Interaction Layer */
 
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth Specular Glare (subtle, refined) */
 .fx-glare {
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.3s ease;
   border-radius: inherit;
-  z-index: 6;
+  z-index: 4;
 }
 
 .tilt-card {
   position: relative;
   transform-style: preserve-3d;
-  transition: transform 0.22s cubic-bezier(.22,1,.36,1), box-shadow 0.28s ease, border-color 0.25s ease !important;
+  transition: transform 0.28s var(--ease-out), box-shadow 0.28s var(--ease-out), border-color 0.2s ease !important;
   will-change: transform;
 }
 
-/* Staggered Entrance */
-@keyframes fadeSlideUp {
-  0% { opacity: 0; transform: translateY(22px) scale(0.98); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+/* Staggered Entrance Reveal */
+@keyframes riseIn {
+  0% { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
-.reveal {
-  opacity: 0;
-}
-
+.reveal { opacity: 0; }
 .reveal.revealed {
-  animation: fadeSlideUp 0.58s cubic-bezier(.22,1,.36,1) forwards;
+  animation: riseIn 0.52s var(--ease-out) forwards;
 }
 
-/* Shimmer Sweep Button */
+/* Refined Button Light Sweep */
 .btn-shimmer {
   position: relative;
   overflow: hidden;
@@ -40,85 +43,70 @@
 .btn-shimmer::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: -120%;
-  width: 65%;
-  height: 100%;
-  background: linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.42) 50%, transparent 100%);
-  transform: skewX(-22deg);
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 25%, rgba(255,255,255,0.28) 50%, transparent 75%);
   transition: none;
 }
 
 .btn-shimmer:hover::after {
-  animation: shimmerSweep 0.72s ease;
+  animation: sweep 0.65s var(--ease-out);
 }
 
-@keyframes shimmerSweep {
-  0% { left: -120%; }
-  100% { left: 160%; }
+@keyframes sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
 }
 
-/* Live Ticker Marquee */
+/* Crisp Live Ticker */
 .live-ticker {
   overflow: hidden;
   white-space: nowrap;
-  position: relative;
   display: flex;
   align-items: center;
-  height: 34px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  height: 32px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
 }
 
 .live-ticker-track {
   display: inline-flex;
-  gap: 34px;
-  padding-right: 34px;
-  animation: tickerScroll 28s linear infinite;
+  align-items: center;
+  gap: 28px;
+  padding-right: 28px;
+  animation: ticker 36s linear infinite;
 }
 
-.live-ticker:hover .live-ticker-track {
-  animation-play-state: paused;
-}
+.live-ticker:hover .live-ticker-track { animation-play-state: paused; }
 
-@keyframes tickerScroll {
+@keyframes ticker {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
 }
 
-.ticker-up { color: #34d399; }
-.ticker-dn { color: #fb7185; }
-.ticker-sep { opacity: 0.35; }
+.ticker-up { color: #10b981; font-weight: 700; }
+.ticker-dn { color: #f43f5e; font-weight: 700; }
 
-/* Animated Hero Slow Drift */
-@keyframes kenBurns {
-  0% { transform: scale(1.02) translate(0, 0); }
-  50% { transform: scale(1.1) translate(-1%, -1%); }
-  100% { transform: scale(1.02) translate(0, 0); }
+/* Subtle Cinematic Drift */
+@keyframes kenBurnsSubtle {
+  0% { transform: scale(1.01); }
+  50% { transform: scale(1.06); }
+  100% { transform: scale(1.01); }
 }
 
-.ken-burns {
-  animation: kenBurns 22s ease-in-out infinite;
-}
+.ken-burns { animation: kenBurnsSubtle 26s ease-in-out infinite; }
 
-/* Floating Aurora Orbs */
-.aurora-orb {
-  position: fixed;
-  border-radius: 50%;
-  filter: blur(88px);
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.38;
-  animation: floatOrb 16s ease-in-out infinite alternate;
-}
+/* Refined Tab Transition */
+.tab-enter { animation: riseIn 0.34s var(--ease-out) both; }
 
-@keyframes floatOrb {
-  0% { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(45px, -35px) scale(1.15); }
-}
+/* Precision Scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.48); }
 
-/* Interactive Background Canvas */
+/* Keep ocean-canvas ultra-subtle */
 #ocean-canvas {
   position: fixed;
   inset: 0;
@@ -126,25 +114,5 @@
   height: 100%;
   pointer-events: none;
   z-index: 0;
-}
-
-/* Glowing Animated Border */
-@keyframes glowBorder {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(56,189,248,0.22), 0 18px 44px rgba(0,0,0,0.42); }
-  50% { box-shadow: 0 0 0 1px rgba(45,212,191,0.52), 0 22px 54px rgba(14,165,233,0.18); }
-}
-
-.glow-card {
-  animation: glowBorder 4.5s ease-in-out infinite;
-}
-
-/* Custom Sleek Scrollbar */
-::-webkit-scrollbar { width: 7px; height: 7px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.28); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(45, 212, 191, 0.5); }
-
-/* Tab Content Transition */
-.tab-enter {
-  animation: fadeSlideUp 0.38s cubic-bezier(.22,1,.36,1) both;
+  opacity: 0.35;
 }
