@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aqua Bandhu AI · Seafood Supply Chain</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦐</text></svg>">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">🦐</div>
+      <div>Aqua Bandhu AI<small>Seafood Supply Chain Platform</small></div>
+    </div>
+    <nav class="view-switch" id="viewSwitch">
+      <button data-view="buyer">🛒 Buyer</button>
+      <button data-view="ops">🧠 Operations</button>
+      <button data-view="split">🪟 Split-Screen Sync</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="live-pill"><span class="dot" id="wsDot"></span><span id="wsText">Connecting…</span></div>
+    <div class="clock" id="clock"></div>
+  </header>
+
+  <!-- ===================================================== BUYER DASHBOARD -->
+  <section class="view" id="view-buyer">
+    <div class="buyer-tabs">
+      <button class="tab active" data-btab="market">🐟 Marketplace</button>
+      <button class="tab" data-btab="myorders">📦 My Orders</button>
+      <button class="tab" data-btab="btrack">🚚 Live Tracking</button>
+      <div class="who">Buying as
+        <select id="buyerSelect" style="width:auto"></select>
+      </div>
+    </div>
+    <div class="main">
+      <div class="page active" id="b-market">
+        <div class="page-head">
+          <div><h2>Fresh Seafood Marketplace</h2><p>Live stock verified against cold storage. Prices refresh from market exchanges.</p></div>
+          <input id="marketSearch" placeholder="Search prawns, fish, crab…" style="max-width:260px">
+        </div>
+        <div class="market-grid" id="marketGrid"></div>
+      </div>
+      <div class="page" id="b-myorders">
+        <div class="page-head"><div><h2>My Orders</h2><p>Every order is processed live by the AI agent chain.</p></div></div>
+        <div class="grid g2" id="myOrders"></div>
+      </div>
+      <div class="page" id="b-btrack">
+        <div class="page-head"><div><h2>Real-time Shipment Tracking</h2><p>GPS position and reefer temperature stream from the truck every few seconds.</p></div></div>
+        <div class="grid g-2-1">
+          <div class="card map-card"><svg class="map" id="buyerMap"></svg></div>
+          <div class="card"><h3>My shipments</h3><div class="ship-list" id="buyerShips"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== OPERATIONS DASHBOARD -->
+  <section class="view" id="view-ops">
+    <div class="ops-layout">
+      <aside class="sidebar" id="opsNav">
+        <h6>Command Center</h6>
+        <button class="nav-item active" data-page="overview"><span class="ico">📊</span>Overview</button>
+        <button class="nav-item" data-page="orders"><span class="ico">🧾</span>Orders<span class="badge b-violet hidden" id="approvalBadge">0</span></button>
+        <button class="nav-item" data-page="warehouse"><span class="ico">🏭</span>Warehouse</button>
+        <button class="nav-item" data-page="farms"><span class="ico">🌊</span>Farms &amp; Ponds</button>
+        <button class="nav-item" data-page="quality"><span class="ico">🔬</span>Quality Control</button>
+        <button class="nav-item" data-page="logistics"><span class="ico">🚚</span>Logistics</button>
+        <h6>Intelligence</h6>
+        <button class="nav-item" data-page="market"><span class="ico">📈</span>Market Prices</button>
+        <button class="nav-item" data-page="procurement"><span class="ico">🤝</span>Procurement</button>
+        <button class="nav-item" data-page="agents"><span class="ico">🤖</span>AI Agents</button>
+        <button class="nav-item" data-page="feed"><span class="ico">⚡</span>AI Activity</button>
+        <button class="nav-item" data-page="audit"><span class="ico">🛡️</span>Audit Log</button>
+      </aside>
+      <div class="main">
+        <div class="page active" id="p-overview">
+          <div class="page-head"><div><h2>Command Center</h2><p>Live snapshot of stock, orders, quality and cold-chain.</p></div></div>
+          <div class="grid g4" id="kpis"></div>
+          <div class="grid g-2-1 mt">
+            <div class="card"><h3>Stock by product <span class="sub">available vs reserved</span></h3><div class="hbars" id="stockBars"></div>
+              <div class="legend"><span><i style="background:var(--aqua)"></i>Available</span><span><i style="background:var(--amber)"></i>Reserved</span></div></div>
+            <div class="card"><h3>Order pipeline</h3><div class="donut-wrap" id="statusDonut"></div></div>
+          </div>
+          <div class="grid g-2-1 mt">
+            <div class="card"><h3>Recent orders</h3><div class="table-wrap"><table id="recentOrders"></table></div></div>
+            <div class="card"><h3>⚡ Live AI feed</h3><div class="feed" id="miniFeed" style="max-height:330px"></div></div>
+          </div>
+        </div>
+
+        <div class="page" id="p-orders">
+          <div class="page-head"><div><h2>Orders</h2><p>Orders of 2,000 kg or more pause for manager approval before dispatch.</p></div>
+            <select id="orderFilter" style="width:auto"><option value="">All statuses</option></select></div>
+          <div class="card"><div class="table-wrap"><table id="ordersTable"></table></div></div>
+        </div>
+
+        <div class="page" id="p-warehouse">
+          <div class="page-head"><div><h2>Warehouse Management</h2><p>Stock In (harvest intake) and Stock Out across cold rooms and farm holds.</p></div>
+            <div class="row-flex"><button class="btn primary" id="btnStockIn">＋ Stock In</button><button class="btn" id="btnStockOut">－ Stock Out</button></div></div>
+          <div class="grid g4" id="locations"></div>
+          <div class="card mt"><h3>Inventory</h3><div class="table-wrap"><table id="invTable"></table></div></div>
+          <div class="card mt"><h3>Stock movement history</h3><div class="table-wrap"><table id="historyTable"></table></div></div>
+        </div>
+
+        <div class="page" id="p-farms">
+          <div class="page-head"><div><h2>Farms &amp; Ponds</h2><p>Water quality telemetry and harvest readiness.</p></div></div>
+          <div class="grid g2" id="farmsGrid"></div>
+        </div>
+
+        <div class="page" id="p-quality">
+          <div class="page-head"><div><h2>Quality Control</h2><p>AI Vision grading with inspector sign-off.</p></div></div>
+          <div class="grid g3" id="qualityKpis"></div>
+          <div class="card mt"><h3>Inspections</h3><div class="table-wrap"><table id="qualityTable"></table></div></div>
+        </div>
+
+        <div class="page" id="p-logistics">
+          <div class="page-head"><div><h2>Logistics &amp; Cold Chain</h2><p>Every in-transit truck, live.</p></div></div>
+          <div class="grid g-2-1">
+            <div class="card map-card"><svg class="map" id="opsMap"></svg></div>
+            <div class="card"><h3>Fleet</h3><div class="ship-list" id="opsShips" style="max-height:400px;overflow:auto"></div></div>
+          </div>
+          <div class="card mt"><h3>Telemetry <span class="sub" id="telemetryTitle"></span></h3><div class="table-wrap"><table id="telemetryTable"></table></div></div>
+        </div>
+
+        <div class="page" id="p-market">
+          <div class="page-head"><div><h2>Market Prices</h2><p>Farm-gate, domestic market and global export benchmarks (₹/kg).</p></div></div>
+          <div class="card"><div class="table-wrap"><table id="marketTable"></table></div></div>
+          <div class="card mt"><h3>Price spread</h3><div class="hbars" id="spreadBars"></div>
+            <div class="legend"><span><i style="background:#6a8aa3"></i>Farm gate</span><span><i style="background:var(--aqua)"></i>Market</span><span><i style="background:var(--violet)"></i>Global</span></div></div>
+        </div>
+
+        <div class="page" id="p-procurement">
+          <div class="page-head"><div><h2>Procurement</h2><p>The Procurement Agent compares farm offers and recommends the best one.</p></div></div>
+          <div class="grid g2" id="procGrid"></div>
+        </div>
+
+        <div class="page" id="p-agents">
+          <div class="page-head"><div><h2>AI Agent Orchestration</h2><p>Seven agents cooperate on every order.</p></div></div>
+          <div class="card"><div class="pipeline" id="pipeline"></div></div>
+          <div class="grid g3 mt" id="agentsGrid"></div>
+        </div>
+
+        <div class="page" id="p-feed">
+          <div class="page-head"><div><h2>AI Activity Feed</h2><p>Every decision the agents make, streamed live.</p></div></div>
+          <div class="card"><div class="feed" id="fullFeed" style="max-height:none"></div></div>
+        </div>
+
+        <div class="page" id="p-audit">
+          <div class="page-head"><div><h2>Audit Log</h2><p>Record of orders and stock movements.</p></div></div>
+          <div class="card"><div class="table-wrap"><table id="auditTable"></table></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== SPLIT -->
+  <section class="view" id="view-split">
+    <div class="split">
+      <div class="pane"><div class="pane-head">🛒 Buyer Dashboard</div><iframe id="splitBuyer" title="Buyer dashboard"></iframe></div>
+      <div class="pane"><div class="pane-head">🧠 Automation / AI Operations</div><iframe id="splitOps" title="Operations dashboard"></iframe></div>
+    </div>
+  </section>
+
+  <div id="modalRoot"></div>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="/static/js/websocket.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

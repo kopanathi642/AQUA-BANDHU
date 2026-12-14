@@ -16,6 +16,13 @@ cd C:\Users\kopan\Desktop\aqua-bandhu
 .venv\Scripts\python.exe run.py
 ```
 
+### Option 3: macOS / Linux
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python run.py
+```
+
 Then open your browser at:
 **http://127.0.0.1:8000**
 
@@ -37,3 +44,15 @@ Then open your browser at:
 - `aquabandhu.db`: Persistent SQLite database
 - `test_flow.py`: End-to-end verification script
 - `run.py`: Application launcher
+
+## Features
+- **Buyer**: marketplace with live stock verification, Buy Now, order stepper with AI timeline, live GPS map of your trucks.
+- **Operations (11 pages)**: Overview, Orders (manager approval for orders of 2,000 kg or more), Warehouse (Stock In / Stock Out),
+  Farms & Ponds, Quality Control, Logistics, Market Prices, Procurement, AI Agents, AI Activity, Audit Log.
+- **Split-Screen Sync**: both dashboards side by side, kept in sync over the `/ws` WebSocket.
+- The GPS simulator moves in-transit trucks along NH-16 every 3 s. Tune with `AQUA_TELEMETRY_INTERVAL` (seconds)
+  and `AQUA_SIM_KM_PER_TICK` (km per tick). `AQUA_DB_PATH` points to a different database file.
+- Deleting `aquabandhu.db` rebuilds it from `app/seed_data.py` on the next start.
+
+## Verify
+With the server running: `python test_flow.py`
