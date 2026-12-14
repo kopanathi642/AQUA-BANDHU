@@ -16,10 +16,10 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from app import ai_engine, services
+from app import ai_engine, negotiation, optimizer, orchestrator, services, twin
 from app.database import check_db, db_session, init_db, read_session, rows_to_dicts
 from app.event_bus import event_bus
-from app.seed_data import seed_if_empty
+from app.seed_data import ensure_agents, seed_if_empty
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -126,19 +126,24 @@ async def gps_telemetry_simulator() -> None:
 async def lifespan(app: FastAPI):
     init_db()
     seed_if_empty()
+    ensure_agents()
     services.reconcile_listings()
     removed = services.prune_tracking_points()
     resumed = ai_engine.resume_pending_pipelines()
-    log.info("Aqua Bandhu started (pruned %d GPS points, resumed %d order pipelines)", removed, resumed)
-    sim_task = asyncio.create_task(gps_telemetry_simulator())
+    supplies = orchestrator.resume_deliveries()
+    log.info("Aqua Bandhu started (pruned %d GPS points, resumed %d order pipelines, %d supply deliveries)",
+             removed, resumed, supplies)
+    background = [asyncio.create_task(gps_telemetry_simulator()), asyncio.create_task(orchestrator.planner_loop())]
     try:
         yield
     finally:
-        sim_task.cancel()
-        try:
-            await sim_task
-        except asyncio.CancelledError:
-            pass
+        for task in background:
+            task.cancel()
+        for task in background:
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(title="Aqua Bandhu AI — Seafood Supply Chain Platform", version="1.1.0", lifespan=lifespan)
@@ -185,7 +190,9 @@ async def harden(request: Request, call_next):
 async def validation_error(_: Request, exc: RequestValidationError):
     labels = {"quantity_kg": "Quantity (kg)", "buyer_name": "Buyer name", "listing_id": "Product",
               "product_name": "Seafood item", "farm_source": "Farm", "destination": "Destination",
-              "storage_location_id": "Storage location", "priority": "Priority"}
+              "storage_location_id": "Storage location", "priority": "Priority", "days": "Days",
+              "demand_multiplier": "Demand", "lead_time_days": "Supply time (days)",
+              "supplier_price_change_pct": "Supplier price change (%)", "trucks": "Trucks"}
     parts = []
     for e in exc.errors():
         field = ".".join(str(x) for x in e.get("loc", []) if x not in ("body", "query", "path", "header"))
@@ -244,6 +251,22 @@ class StockOutRequest(BaseModel):
     notes: Optional[str] = Field("", max_length=500)
 
     _strip = field_validator("product_name", "destination", "notes", mode="before")(_clean)
+
+
+class NegotiationRequest(BaseModel):
+    product_name: str = Field(..., min_length=2, max_length=80)
+    quantity_kg: float = Field(..., gt=0, le=MAX_ORDER_KG)
+
+    _strip = field_validator("product_name", mode="before")(_clean)
+
+
+class TwinScenario(BaseModel):
+    days: int = Field(30, ge=7, le=90)
+    demand_multiplier: float = Field(1.0, ge=0.1, le=5)
+    lead_time_days: int = Field(3, ge=1, le=14)
+    supplier_price_change_pct: float = Field(0, ge=-50, le=100)
+    trucks: int = Field(3, ge=1, le=20)
+    auto_restock: bool = True
 
 
 # ---------- HTML & WebSocket ----------
@@ -330,6 +353,7 @@ async def api_stock_out(payload: StockOutRequest):
     )
     # refresh_all (not inventory_updated): the Buyer site's inventory_updated toast announces stock ADDED.
     await event_bus.broadcast("refresh_all", {"reason": "stock_out", **result})
+    orchestrator.after_stock_change(result["product_name"], "stock out")
     return {"result": result}
 
 
@@ -401,9 +425,64 @@ async def api_ai_agents():
     return {"agents": agents, "logs": logs}
 
 
+@app.get("/api/v1/ai/orchestrator")
+async def api_orchestrator():
+    """How the agents hand work to each other (the multi-agent framework)."""
+    agents = await run_in_threadpool(_query, "SELECT id, name, status, current_task, last_metric FROM ai_agents")
+    return {"auto_procurement": orchestrator.AUTO_PROCUREMENT, "planner_interval_s": orchestrator.PLANNER_INTERVAL_S,
+            "graph": orchestrator.AGENT_GRAPH, "agents": agents}
+
+
+# ---------- Inventory optimization engine ----------
+@app.get("/api/v1/optimizer/plan")
+async def api_optimizer_plan(product: Optional[str] = Query(None, max_length=80)):
+    return await run_in_threadpool(optimizer.run_plan, product)
+
+
+@app.post("/api/v1/optimizer/run")
+async def api_optimizer_run():
+    """Plan now and let the agents act: every product below its reorder point is restocked."""
+    plan = await run_in_threadpool(optimizer.run_plan)
+    await run_in_threadpool(orchestrator.update_agent_cards, plan)
+    started = []
+    for p in plan["products"]:
+        if p["status"] == "Restock now":
+            req = await orchestrator.check_product(p["product_name"], "manual planner run")
+            if req:
+                started.append({"id": req["id"], "request_code": req["request_code"], "product": p["product_name"],
+                                "status": req["status"]})
+    await event_bus.broadcast("refresh_all", {"reason": "planner_run"})
+    return {"plan": plan, "procurement_started": started, "auto_procurement": orchestrator.AUTO_PROCUREMENT}
+
+
+# ---------- Supplier negotiation ----------
 @app.get("/api/v1/procurement")
-async def api_procurement():
-    return {"requests": await run_in_threadpool(_query, "SELECT * FROM procurement_requests")}
+async def api_procurement(limit: int = Query(30, ge=1, le=200)):
+    return {"requests": await run_in_threadpool(negotiation.list_requests, limit)}
+
+
+@app.get("/api/v1/procurement/{request_id}")
+async def api_procurement_detail(request_id: str):
+    return {"request": await run_in_threadpool(negotiation.get_request, request_id)}
+
+
+@app.post("/api/v1/procurement/negotiate")
+async def api_negotiate(payload: NegotiationRequest):
+    req = await orchestrator.start_negotiation(payload.product_name, payload.quantity_kg, trigger="manual",
+                                               reason="requested from Ops")
+    return {"request": req, "arrives_in_s": orchestrator.SUPPLY_ARRIVAL_S}
+
+
+# ---------- Digital twin ----------
+@app.get("/api/v1/twin/state")
+async def api_twin_state():
+    return await run_in_threadpool(twin.live_state)
+
+
+@app.post("/api/v1/twin/simulate")
+async def api_twin_simulate(payload: TwinScenario):
+    return await run_in_threadpool(twin.simulate, payload.days, payload.demand_multiplier, payload.lead_time_days,
+                                   payload.supplier_price_change_pct, payload.trucks, payload.auto_restock)
 
 
 @app.get("/api/v1/audit-logs")

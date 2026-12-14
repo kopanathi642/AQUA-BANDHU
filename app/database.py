@@ -77,7 +77,30 @@ CREATE INDEX IF NOT EXISTS idx_shipments_status ON shipments(status);
 CREATE INDEX IF NOT EXISTS idx_inventory_name ON inventory(name);
 CREATE INDEX IF NOT EXISTS idx_listings_product ON listings(product_name);
 CREATE INDEX IF NOT EXISTS idx_quality_order ON quality_inspections(order_id);
+CREATE INDEX IF NOT EXISTS idx_negotiation_request ON negotiation_rounds(request_id, round_no);
 """
+
+# Columns added after the first release; init_db adds any that an older aquabandhu.db is missing.
+MIGRATIONS = {
+    "procurement_requests": [
+        ("trigger_source", "TEXT DEFAULT 'manual'"),
+        ("target_price", "REAL"),
+        ("ceiling_price", "REAL"),
+        ("first_ask_avg", "REAL"),
+        ("awarded_kg", "REAL DEFAULT 0"),
+        ("awarded_json", "TEXT"),
+        ("savings_inr", "REAL DEFAULT 0"),
+        ("received_at", "TEXT"),
+    ],
+}
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, cols in MIGRATIONS.items():
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        for name, ddl in cols:
+            if name not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
 
 
 def init_db() -> None:
@@ -288,6 +311,18 @@ def init_db() -> None:
                 created_at TEXT
             );
 
+            CREATE TABLE IF NOT EXISTS negotiation_rounds (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                request_id TEXT NOT NULL,
+                supplier_id TEXT NOT NULL,
+                supplier_name TEXT NOT NULL,
+                round_no INTEGER NOT NULL,
+                supplier_ask REAL NOT NULL,
+                buyer_offer REAL NOT NULL,
+                outcome TEXT NOT NULL,
+                created_at TEXT
+            );
+
             CREATE TABLE IF NOT EXISTS audit_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 actor TEXT NOT NULL,
@@ -299,6 +334,7 @@ def init_db() -> None:
             );
             """
         )
+        _migrate(conn)
         conn.executescript(INDEXES)
     finally:
         conn.close()

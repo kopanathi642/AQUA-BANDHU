@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from math import asin, cos, radians, sin, sqrt
 from typing import Any, Dict, List, Set, Tuple
 
-from app import services
+from app import optimizer, orchestrator, services
 from app.database import db_session, read_session
 from app.event_bus import event_bus
 
@@ -164,10 +164,21 @@ async def _run(order: Dict[str, Any]) -> None:
 
         # 2. Demand Forecast Agent
         await asyncio.sleep(STEP_DELAY_S)
-        entry = _log_agent("agt_demand", "Demand Forecast Agent", order_id,
-                           f"Updated demand elasticity after #{order_num} ({qty:,.0f} kg {product}). Stock buffer healthy.",
-                           "INFO", 86, f"Post-order forecast for {product}")
+        msg = f"Forecast updated after #{order_num} ({qty:,.0f} kg {product})."
+        try:
+            plan = optimizer.run_plan(product)
+            if plan["products"]:
+                p = plan["products"][0]
+                cover = f"{p['days_of_cover']:.1f}" if p["days_of_cover"] is not None else "many"
+                msg = (f"{product}: about {p['forecast_daily_kg']:,.0f} kg/day expected, {cover} days of stock left "
+                       f"(reorder point {p['reorder_point_kg']:,.0f} kg). Status: {p['status']}.")
+        except Exception:
+            log.exception("Forecast failed for %s", product)
+        entry = _log_agent("agt_demand", "Demand Forecast Agent", order_id, msg, "INFO", 86,
+                           f"Post-order forecast for {product}")
         await event_bus.broadcast("ai_log", entry)
+        # Hand-off: the Inventory Optimizer decides whether this order means we must buy more.
+        orchestrator.after_stock_change(product, f"order #{order_num}")
 
         # 3. Payment Verification Agent
         await asyncio.sleep(STEP_DELAY_S)

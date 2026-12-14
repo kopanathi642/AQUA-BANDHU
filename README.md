@@ -67,3 +67,15 @@ pip install -r requirements-dev.txt
 pytest -q          # 20 API tests on a throwaway copy of the database
 python test_flow.py  # with the server running
 ```
+
+## Intelligence layer (expected outputs)
+
+| Expected output | Where it lives | Where to see it |
+| --- | --- | --- |
+| Multi-agent orchestration framework | `app/ai_engine.py` (order chain), `app/orchestrator.py` (supply chain, planner timer, hand-offs) | Ops → More → AI Helpers, Home → Recent AI Updates, `GET /api/v1/ai/orchestrator` |
+| Autonomous inventory optimization engine | `app/optimizer.py`: 30-day exponential-smoothing forecast, reorder point with 95% safety stock, EOQ order size, cold-room placement | Ops → More → Stock Planner, `GET /api/v1/optimizer/plan`, `POST /api/v1/optimizer/run` |
+| Supplier-demand negotiation simulation | `app/negotiation.py`: Procurement Agent vs one Supplier Agent per farm, up to 6 rounds, cheapest deals win; won stock is received automatically | Ops → More → Supplier Deals, `POST /api/v1/procurement/negotiate`, `GET /api/v1/procurement` |
+| Retail operations digital twin dashboard | `app/twin.py`: live mirror plus a day-by-day what-if simulation compared with normal conditions (never writes to the database) | Ops → More → What-If Twin, `GET /api/v1/twin/state`, `POST /api/v1/twin/simulate` |
+
+Settings: `AQUA_AUTO_PROCUREMENT` (1 = buy automatically, 0 = advise only), `AQUA_PLANNER_INTERVAL` (seconds, default 60),
+`AQUA_SUPPLY_LEAD_DAYS` (default 3), `AQUA_SUPPLY_ARRIVAL_S` (real seconds until won stock arrives, default 20).

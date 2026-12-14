@@ -16,11 +16,12 @@ _tmp = tempfile.mkdtemp()
 os.environ["AQUA_DB_PATH"] = os.path.join(_tmp, "test.db")
 os.environ["AQUA_GPS_INTERVAL"] = "3600"       # tests drive the GPS simulator by hand
 os.environ["AQUA_WRITE_RATE_LIMIT"] = "0"     # rate limit tested separately
+os.environ["AQUA_AUTO_PROCUREMENT"] = "0"     # auto-restocking is switched on only in its own tests
 shutil.copy(os.path.join(ROOT, "aquabandhu.db"), os.environ["AQUA_DB_PATH"])
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import ai_engine, main  # noqa: E402
+from app import ai_engine, main, orchestrator  # noqa: E402
 
 ai_engine.STEP_DELAY_S = 0.01
 
@@ -230,3 +231,125 @@ def test_rate_limit(client, monkeypatch):
              for _ in range(5)]
     assert codes[-1] == 429
     main._hits.clear()
+
+
+# ------------------------------------------------------------------ inventory optimization engine
+def test_optimizer_plan_has_every_product_with_sound_numbers(client):
+    plan = client.get("/api/v1/optimizer/plan").json()
+    names = {i["name"] for i in client.get("/api/v1/inventory").json()["items"]}
+    assert {p["product_name"] for p in plan["products"]} == names
+    for p in plan["products"]:
+        assert p["status"] in ("Restock now", "Watch", "Overstock", "Healthy")
+        assert p["forecast_daily_kg"] > 0 and p["eoq_kg"] > 0
+        assert p["reorder_point_kg"] >= p["forecast_daily_kg"] * plan["settings"]["lead_time_days"] - 0.2
+        if p["status"] == "Restock now":
+            assert p["available_kg"] <= p["reorder_point_kg"] and p["suggested_order_kg"] > 0
+    assert all(0 <= l["utilization_pct"] for l in plan["locations"])
+
+
+def test_best_location_prefers_own_room_then_roomiest():
+    from app.optimizer import best_location
+    rooms = [{"id": "a", "name": "A", "capacity_kg": 100, "current_stock_kg": 95, "temperature_c": -2},
+             {"id": "b", "name": "B", "capacity_kg": 100, "current_stock_kg": 10, "temperature_c": -2}]
+    assert best_location(rooms, "a", 5) == ("a", 5)
+    assert best_location(rooms, "a", 50) == ("b", 50)
+    assert best_location(rooms, "a", 500) == ("b", 90)
+
+
+# ------------------------------------------------------------------ supplier negotiation
+def test_negotiation_rounds_converge_and_award_cheapest(client, monkeypatch):
+    monkeypatch.setattr(orchestrator, "SUPPLY_ARRIVAL_S", 3600)   # receive is tested separately
+    r = client.post("/api/v1/procurement/negotiate", json={"product_name": "Seabass", "quantity_kg": 300})
+    assert r.status_code == 200, r.text
+    req = r.json()["request"]
+    assert req["status"] in ("Awarded", "Partially awarded", "No deal")
+    assert req["rounds"] and req["target_price"] <= req["ceiling_price"]
+    by_supplier = {}
+    for x in req["rounds"]:
+        by_supplier.setdefault(x["supplier_id"], []).append(x)
+    for rounds in by_supplier.values():
+        offers = [x["buyer_offer"] for x in rounds]
+        asks = [x["supplier_ask"] for x in rounds]
+        assert offers == sorted(offers) and asks == sorted(asks, reverse=True)
+        assert max(offers) <= req["ceiling_price"] + 0.01
+    prices = [a["price"] for a in req["awarded"]]
+    assert prices == sorted(prices)
+    assert sum(a["kg"] for a in req["awarded"]) <= 300
+    # A second purchase of the same product is refused while the first is open.
+    if req["status"] != "No deal":
+        again = client.post("/api/v1/procurement/negotiate", json={"product_name": "Seabass", "quantity_kg": 100})
+        assert again.status_code == 400
+    listed = client.get("/api/v1/procurement").json()["requests"]
+    assert listed[0]["id"] == req["id"]
+
+
+def test_won_supply_is_received_into_stock(client, monkeypatch):
+    monkeypatch.setattr(orchestrator, "SUPPLY_ARRIVAL_S", 0.05)
+    before = inv("Tilapia")
+    req = client.post("/api/v1/procurement/negotiate", json={"product_name": "Tilapia", "quantity_kg": 200}).json()["request"]
+    if req["status"] == "No deal":
+        pytest.skip("suppliers refused this time")
+    end = time.time() + 5
+    while time.time() < end:
+        cur = client.get(f"/api/v1/procurement/{req['id']}").json()["request"]
+        if cur["status"] == "Received":
+            break
+        time.sleep(0.05)
+    assert cur["status"] == "Received"
+    after = inv("Tilapia")
+    assert after["available_kg"] == pytest.approx(before["available_kg"] + req["awarded_kg"])
+    assert listing_for("Tilapia")["available_kg"] == after["available_kg"]
+
+
+def listing_for(product):
+    with db() as conn:
+        return dict(conn.execute("SELECT * FROM listings WHERE product_name = ?", (product,)).fetchone())
+
+
+def test_order_below_reorder_point_triggers_auto_procurement(client, monkeypatch):
+    monkeypatch.setattr(orchestrator, "AUTO_PROCUREMENT", True)
+    monkeypatch.setattr(orchestrator, "SUPPLY_ARRIVAL_S", 0.05)
+    lst = listing_for("Pomfret")
+    qty = max(lst["min_order_kg"], lst["available_kg"] - 5)
+    o = order(client, lst["id"], qty).json()["order"]
+    wait_status(client, o["id"], "IN_TRANSIT")
+    end = time.time() + 5
+    req = None
+    while time.time() < end:
+        reqs = [r for r in client.get("/api/v1/procurement").json()["requests"] if r["species"] == "Pomfret"]
+        if reqs and reqs[0]["trigger_source"].startswith("auto") and reqs[0]["status"] in ("Received", "No deal"):
+            req = reqs[0]
+            break
+        time.sleep(0.05)
+    assert req is not None, "the optimizer did not start a purchase"
+    logs = client.get("/api/v1/ai/agents").json()["logs"]
+    assert any(l["agent_name"] == "Inventory Optimizer" for l in logs)
+    assert any(l["agent_name"].startswith("Supplier Agent") for l in logs)
+
+
+def test_orchestrator_graph(client):
+    g = client.get("/api/v1/ai/orchestrator").json()
+    names = {x["agent"] for x in g["graph"]}
+    assert {"Inventory Optimizer", "Procurement Agent", "Supplier Agents", "Logistics Dispatch Agent"} <= names
+    assert any(a["id"] == "agt_optimizer" for a in g["agents"])
+
+
+# ------------------------------------------------------------------ digital twin
+def test_twin_state_mirrors_live_data(client):
+    st = client.get("/api/v1/twin/state").json()
+    assert set(st["order_stages"]) == {"CONFIRMED", "PAID", "QUALITY_CHECK", "IN_TRANSIT", "DELIVERED"}
+    assert st["fleet_size"] == len(ai_engine.TRUCK_POOL) and st["locations"]
+
+
+def test_twin_simulation_is_deterministic_and_shows_shortages(client):
+    body = {"days": 30, "demand_multiplier": 5, "lead_time_days": 7, "supplier_price_change_pct": 20,
+            "trucks": 1, "auto_restock": False}
+    a = client.post("/api/v1/twin/simulate", json=body).json()
+    b = client.post("/api/v1/twin/simulate", json=body).json()
+    assert a["scenario"] == b["scenario"]
+    assert a["scenario"]["lost_sales_kg"] > 0 and a["scenario"]["fill_rate_pct"] < 100
+    assert len(a["daily"]) == 30 and a["insights"]
+    normal = client.post("/api/v1/twin/simulate", json={"days": 30}).json()
+    assert normal["scenario"]["fill_rate_pct"] >= a["scenario"]["fill_rate_pct"]
+    bad = client.post("/api/v1/twin/simulate", json={"days": 1})
+    assert bad.status_code == 422 and "Days" in bad.json()["detail"]

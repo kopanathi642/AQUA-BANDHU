@@ -9,7 +9,14 @@ const ops = {
   agents: [],
   logs: [],
   prices: [],
+  plan: null,
+  deals: [],
+  twinState: null,
+  twinResult: null,
+  twinInputs: { days: 30, demand_multiplier: 2, lead_time_days: 3, supplier_price_change_pct: 0, trucks: 3, auto_restock: true },
 };
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const fmtNum = (n) => Number(n || 0).toLocaleString("en-IN");
 const fmtINR = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -64,7 +71,14 @@ async function loadOpsData() {
 
   document.getElementById("nav-orders-count").textContent = overview.kpis?.active_orders ?? 0;
   populateStockSelects();
+  if (ops.tab === "more") await loadMoreData();
   renderPage();
+}
+
+async function loadMoreData() {
+  if (ops.moreTab === "planner") ops.plan = await apiJSON("/api/v1/optimizer/plan");
+  else if (ops.moreTab === "deals") ops.deals = (await apiJSON("/api/v1/procurement")).requests || [];
+  else if (ops.moreTab === "twin") ops.twinState = await apiJSON("/api/v1/twin/state");
 }
 
 function populateStockSelects() {
@@ -85,10 +99,245 @@ window.switchTab = function (tab) {
   renderPage();
 };
 
-window.switchMoreTab = function (sub) {
+window.switchMoreTab = async function (sub) {
   ops.moreTab = sub;
   renderPage();
+  try { await loadMoreData(); renderPage(); } catch (err) { toast(`Could not load: ${err.message}`); }
 };
+
+window.runPlanner = async function () {
+  try {
+    const res = await apiJSON("/api/v1/optimizer/run", { method: "POST" });
+    const n = res.procurement_started.length;
+    toast(n ? `Planner started ${n} supplier negotiation${n > 1 ? "s" : ""}` : "Planner run: no product needs restocking right now");
+    ops.plan = res.plan;
+    renderPage();
+  } catch (err) { toast(`Planner failed: ${err.message}`); }
+};
+
+window.startDeal = async function (e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    const res = await apiJSON("/api/v1/procurement/negotiate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ product_name: fd.get("product_name"), quantity_kg: Number(fd.get("quantity_kg")) }),
+    });
+    const r = res.request;
+    toast(`${r.request_code}: ${r.status}${r.status.includes("warded") ? ` — stock arrives in about ${Math.round(res.arrives_in_s)} s` : ""}`);
+    ops.deals = (await apiJSON("/api/v1/procurement")).requests || [];
+    renderPage();
+  } catch (err) { toast(`Could not start negotiation: ${err.message}`); }
+};
+
+window.captureTwin = function (form) {
+  const fd = new FormData(form);
+  ["days", "demand_multiplier", "lead_time_days", "supplier_price_change_pct", "trucks"].forEach((k) => { ops.twinInputs[k] = fd.get(k); });
+  ops.twinInputs.auto_restock = fd.get("auto_restock") === "yes";
+};
+
+window.runTwin = async function (e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const body = {
+    days: Number(fd.get("days")),
+    demand_multiplier: Number(fd.get("demand_multiplier")),
+    lead_time_days: Number(fd.get("lead_time_days")),
+    supplier_price_change_pct: Number(fd.get("supplier_price_change_pct")),
+    trucks: Number(fd.get("trucks")),
+    auto_restock: fd.get("auto_restock") === "yes",
+  };
+  ops.twinInputs = body;
+  try {
+    ops.twinResult = await apiJSON("/api/v1/twin/simulate", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    renderPage();
+  } catch (err) { toast(`Simulation failed: ${err.message}`); }
+};
+
+function statusBadge(status) {
+  const cls = { "Restock now": "b-err", Watch: "b-warn", Overstock: "b-info", Healthy: "b-ok", "Near full": "b-err",
+    Busy: "b-warn", "Room available": "b-ok", Awarded: "b-ok", Received: "b-ok", "Partially awarded": "b-warn",
+    Receiving: "b-info", Negotiating: "b-info", "No deal": "b-err" }[status] || "b-info";
+  return `<span class="badge ${cls}">${esc(status)}</span>`;
+}
+
+function renderPlanner() {
+  const p = ops.plan;
+  if (!p) return `<p class="card-desc">Loading the stock plan…</p>`;
+  const s = p.summary;
+  return `
+    <div class="simple-grid">
+      <div class="simple-card"><div class="simple-card-top"><h4>Restock now</h4>${statusBadge("Restock now")}</div><p><strong>${s.restock_now}</strong> product(s) below their reorder point</p></div>
+      <div class="simple-card"><div class="simple-card-top"><h4>Watch</h4>${statusBadge("Watch")}</div><p><strong>${s.watch}</strong> product(s) getting close</p></div>
+      <div class="simple-card"><div class="simple-card-top"><h4>Overstock</h4>${statusBadge("Overstock")}</div><p><strong>${s.overstock}</strong> product(s) with more than 60 days of stock</p></div>
+      <div class="simple-card"><div class="simple-card-top"><h4>Next 7 days</h4><span class="badge b-info">Forecast</span></div><p><strong>${fmtNum(s.forecast_7d_kg)} kg</strong> expected buyer demand</p></div>
+    </div>
+    <div class="card-head" style="margin-top:16px">
+      <div class="card-desc">Forecast from the last ${p.settings.window_days} days of real orders · supply takes ${p.settings.lead_time_days} days · 95% safety stock · planned ${esc(p.generated_at)}</div>
+      <button class="btn-primary btn-shimmer" onclick="runPlanner()">Run planner now</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Seafood</th><th>Available</th><th>Forecast / day</th><th>Days left</th><th>Reorder point</th><th>Best order size</th><th>Status</th><th>Advice</th></tr></thead>
+        <tbody>
+          ${p.products.map((x) => `
+            <tr>
+              <td><strong>${esc(x.product_name)}</strong></td>
+              <td>${fmtNum(x.available_kg)} kg</td>
+              <td>${fmtNum(x.forecast_daily_kg)} kg</td>
+              <td>${x.days_of_cover ?? "—"}</td>
+              <td>${fmtNum(x.reorder_point_kg)} kg</td>
+              <td>${fmtNum(x.eoq_kg)} kg</td>
+              <td>${statusBadge(x.status)}</td>
+              <td style="color:var(--ink-2)">${esc(x.reason)}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+    <h3 style="margin:18px 0 10px">Cold rooms</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Room</th><th>Used</th><th>Free</th><th>Level</th><th>Status</th></tr></thead>
+        <tbody>
+          ${p.locations.map((l) => `
+            <tr>
+              <td><strong>${esc(l.name)}</strong></td>
+              <td>${fmtNum(l.used_kg)} kg</td>
+              <td>${fmtNum(l.free_kg)} kg</td>
+              <td><div class="bar"><div style="width:${Math.min(100, l.utilization_pct)}%"></div></div></td>
+              <td>${statusBadge(l.status)}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+    <h3 style="margin:18px 0 10px">What the optimizer recommends</h3>
+    <div class="feed-list">
+      ${(p.actions.length ? p.actions : ["Every product is above its reorder point. Nothing to buy right now."]).map((a) => `
+        <div class="feed-item"><div class="feed-dot INFO"></div><div><div class="feed-msg">${esc(a)}</div></div></div>`).join("")}
+    </div>`;
+}
+
+function renderDeals() {
+  const items = ops.inventory?.items || [];
+  const rows = (r) => {
+    if (!r.rounds || !r.rounds.length) return "";
+    return `
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>Supplier</th><th>Round</th><th>Farm asks</th><th>We offer</th><th>Result</th></tr></thead>
+          <tbody>
+            ${r.rounds.map((x) => `
+              <tr>
+                <td>${esc(x.supplier_name)}</td>
+                <td>${x.round_no}</td>
+                <td>${fmtINR(x.supplier_ask)}/kg</td>
+                <td>${fmtINR(x.buyer_offer)}/kg</td>
+                <td>${esc(x.outcome)}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  };
+  return `
+    <form class="form-stack" onsubmit="startDeal(event)" style="display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end">
+      <div class="field"><label>Buy which seafood?</label><select name="product_name">${items.map((i) => `<option value="${esc(i.name)}">${esc(i.name)}</option>`).join("")}</select></div>
+      <div class="field"><label>How many kg?</label><input type="number" name="quantity_kg" min="1" value="500" required /></div>
+      <button class="btn-primary btn-shimmer" type="submit">Start negotiation</button>
+    </form>
+    <p class="card-desc" style="margin:10px 0 16px">Our Procurement Agent bargains with one Supplier Agent per partner farm over up to 6 rounds, then buys from the cheapest deals. Won stock arrives in cold storage by itself.</p>
+    <div class="order-list">
+      ${ops.deals.map((r, i) => `
+        <div class="order-card">
+          <div class="order-top">
+            <div>
+              <div class="order-title">${esc(r.request_code)} · ${esc(r.species)} (${fmtNum(r.quantity_kg)} kg)</div>
+              <div class="order-sub">${esc(r.recommendation || "")}</div>
+              <div class="order-sub">${r.target_price ? `Opened at ${fmtINR(r.target_price)}/kg · limit ${fmtINR(r.ceiling_price)}/kg · ` : ""}Started by: ${esc(r.trigger_source || "earlier record")} · ${esc(r.created_at || "")}</div>
+            </div>
+            ${statusBadge(r.status)}
+          </div>
+          ${r.rounds && r.rounds.length ? `<details ${i === 0 ? "open" : ""}><summary class="link-btn" style="cursor:pointer;margin-top:8px">Show every round (${r.rounds.length})</summary>${rows(r)}</details>` : ""}
+        </div>`).join("") || `<p class="card-desc">No purchases yet.</p>`}
+    </div>`;
+}
+
+function renderTwin() {
+  const st = ops.twinState;
+  const t = ops.twinInputs;
+  const r = ops.twinResult;
+  const live = st ? `
+    <div class="simple-grid">
+      <div class="simple-card"><div class="simple-card-top"><h4>Orders right now</h4><span class="badge b-info">Live</span></div>
+        <p>Placed ${st.order_stages.CONFIRMED} · Paid ${st.order_stages.PAID} · Quality ${st.order_stages.QUALITY_CHECK}</p>
+        <p>On the way ${st.order_stages.IN_TRANSIT} · Delivered ${st.order_stages.DELIVERED}</p></div>
+      <div class="simple-card"><div class="simple-card-top"><h4>Trucks</h4><span class="badge b-info">Live</span></div>
+        <p><strong>${st.trucks_on_road.length}</strong> deliveries on the road · ${st.fleet_size} trucks in the fleet</p>
+        <p>${st.trucks_on_road.slice(0, 3).map((x) => `${esc(x.truck_number)} → #${esc(x.order_number)}`).join("<br>") || "All trucks at the depot"}</p></div>
+      <div class="simple-card"><div class="simple-card-top"><h4>Cold rooms</h4><span class="badge b-info">Live</span></div>
+        ${st.locations.map((l) => `<p>${esc(l.name)}: <strong>${l.utilization_pct}%</strong></p>`).join("")}</div>
+      <div class="simple-card"><div class="simple-card-top"><h4>AI agents</h4><span class="badge b-info">Live</span></div>
+        <p><strong>${st.agents.length}</strong> agents</p>
+        <p>${st.products.filter((p) => p.status === "Restock now").length} product(s) waiting to restock</p></div>
+    </div>` : `<p class="card-desc">Loading the live copy…</p>`;
+
+  const field = (name, label, value, attrs) => `<div class="field"><label>${label}</label><input type="number" name="${name}" value="${value}" ${attrs} required /></div>`;
+  const form = `
+    <form class="form-stack" onsubmit="runTwin(event)" oninput="captureTwin(this)" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:end;margin-top:18px">
+      ${field("days", "Days to simulate", t.days, 'min="7" max="90" step="1"')}
+      ${field("demand_multiplier", "Demand (× normal)", t.demand_multiplier, 'min="0.1" max="5" step="0.1"')}
+      ${field("lead_time_days", "Supply time (days)", t.lead_time_days, 'min="1" max="14" step="1"')}
+      ${field("supplier_price_change_pct", "Supplier price change (%)", t.supplier_price_change_pct, 'min="-50" max="100" step="1"')}
+      ${field("trucks", "Trucks available", t.trucks, 'min="1" max="20" step="1"')}
+      <div class="field"><label>Automatic restocking</label><select name="auto_restock"><option value="yes" ${t.auto_restock ? "selected" : ""}>On</option><option value="no" ${t.auto_restock ? "" : "selected"}>Off</option></select></div>
+      <button class="btn-primary btn-shimmer" type="submit" style="grid-column:1/-1">Run what-if simulation</button>
+    </form>`;
+
+  let result = "";
+  if (r) {
+    const b = r.baseline, s = r.scenario;
+    const line = (label, key, fmt) => `<tr><td>${label}</td><td>${fmt(b[key])}</td><td><strong>${fmt(s[key])}</strong></td></tr>`;
+    const kg = (v) => `${fmtNum(v)} kg`, pct = (v) => `${v}%`, n = (v) => fmtNum(v);
+    const maxStock = Math.max(1, ...r.daily.map((d) => d.stock_kg));
+    const pts = r.daily.map((d, i) => `${(i / Math.max(1, r.daily.length - 1)) * 600},${110 - (d.stock_kg / maxStock) * 100}`).join(" ");
+    result = `
+      <h3 style="margin:20px 0 10px">Result: normal conditions vs your scenario</h3>
+      <div class="feed-list">
+        ${r.insights.map((x) => `<div class="feed-item"><div class="feed-dot WARNING"></div><div><div class="feed-msg">${esc(x)}</div></div></div>`).join("")}
+      </div>
+      <div class="table-wrap" style="margin-top:12px">
+        <table>
+          <thead><tr><th>Measure</th><th>Normal</th><th>Your scenario</th></tr></thead>
+          <tbody>
+            ${line("Sales", "revenue_inr", fmtINR)}
+            ${line("Buying cost", "purchase_cost_inr", fmtINR)}
+            ${line("Orders filled", "fill_rate_pct", pct)}
+            ${line("Missed sales", "lost_sales_kg", kg)}
+            ${line("Missed sales value", "lost_revenue_inr", fmtINR)}
+            ${line("Restock orders", "restock_orders", n)}
+            ${line("Peak cold-room use", "peak_storage_pct", pct)}
+            ${line("Average truck use", "avg_fleet_utilization_pct", pct)}
+            ${line("Most stock waiting for a truck", "max_waiting_for_truck_kg", kg)}
+          </tbody>
+        </table>
+      </div>
+      <h3 style="margin:18px 0 10px">Stock in the warehouse, day by day</h3>
+      <svg viewBox="0 0 600 120" preserveAspectRatio="none" style="width:100%;height:120px" role="img" aria-label="Total stock over the simulated days">
+        <polyline points="${pts}" fill="none" stroke="var(--navy)" stroke-width="2" vector-effect="non-scaling-stroke" />
+      </svg>
+      <div class="table-wrap" style="margin-top:12px">
+        <table>
+          <thead><tr><th>Seafood</th><th>Start</th><th>End</th><th>Sold</th><th>Missed</th><th>Days sold out</th><th>Restocks</th></tr></thead>
+          <tbody>
+            ${r.products.map((x) => `<tr><td><strong>${esc(x.product_name)}</strong></td><td>${fmtNum(x.start_kg)} kg</td><td>${fmtNum(x.end_kg)} kg</td><td>${fmtNum(x.sold_kg)} kg</td><td>${fmtNum(x.lost_kg)} kg</td><td>${x.stockout_days}</td><td>${x.restock_orders}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+  return `${live}${form}${result}`;
+}
 
 function renderOrderCard(o) {
   const st = friendlyStatus(o.status);
@@ -290,19 +539,29 @@ function renderPage() {
               <div class="simple-card-top"><h4>${a.name}</h4><span class="badge b-ok">${a.status}</span></div>
               <p>${a.role}</p>
               <p style="color:var(--ink-2)"><strong>Now:</strong> ${a.current_task || "Monitoring"}</p>
+              ${a.last_metric ? `<p style="color:var(--ink-2)">${esc(a.last_metric)}</p>` : ""}
             </div>`).join("")}
         </div>`;
+    } else if (ops.moreTab === "planner") {
+      body = renderPlanner();
+    } else if (ops.moreTab === "deals") {
+      body = renderDeals();
+    } else if (ops.moreTab === "twin") {
+      body = renderTwin();
     }
 
     root.innerHTML = `
       <div class="card reveal">
         <div class="card-head">
-          <div><h3>More Details</h3><div class="card-desc">Trucks, partner farms, market prices, and automated helpers.</div></div>
+          <div><h3>More Details</h3><div class="card-desc">Trucks, farms, prices, AI helpers, stock planning, supplier deals and the what-if twin.</div></div>
           <div class="sub-tabs">
             <button class="sub-tab ${ops.moreTab === 'trucks' ? 'active' : ''}" onclick="switchMoreTab('trucks')">Delivery Trucks</button>
             <button class="sub-tab ${ops.moreTab === 'farms' ? 'active' : ''}" onclick="switchMoreTab('farms')">Farms</button>
             <button class="sub-tab ${ops.moreTab === 'prices' ? 'active' : ''}" onclick="switchMoreTab('prices')">Prices</button>
             <button class="sub-tab ${ops.moreTab === 'helpers' ? 'active' : ''}" onclick="switchMoreTab('helpers')">AI Helpers</button>
+            <button class="sub-tab ${ops.moreTab === 'planner' ? 'active' : ''}" onclick="switchMoreTab('planner')">Stock Planner</button>
+            <button class="sub-tab ${ops.moreTab === 'deals' ? 'active' : ''}" onclick="switchMoreTab('deals')">Supplier Deals</button>
+            <button class="sub-tab ${ops.moreTab === 'twin' ? 'active' : ''}" onclick="switchMoreTab('twin')">What-If Twin</button>
           </div>
         </div>
         ${body}
