@@ -70,7 +70,7 @@ def test_api():
         "quantity_kg": 500.0,
         "farm_source": "Farm - Kakinada",
         "grade_size": "30-40 pcs/kg",
-        "storage_location_id": "loc_main_cold",
+        "storage_location_id": "loc_farm_kakinada",
         "notes": "Harvest from Pond 1"
     }
     req = urllib.request.Request(
