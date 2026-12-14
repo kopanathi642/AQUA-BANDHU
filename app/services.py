@@ -42,7 +42,7 @@ def get_overview() -> Dict[str, Any]:
             conn.execute("SELECT * FROM ai_activity_logs ORDER BY id DESC LIMIT 12").fetchall()
         )
         recent_orders = rows_to_dicts(
-            conn.execute("SELECT * FROM orders ORDER BY created_at DESC LIMIT 8").fetchall()
+            conn.execute("SELECT * FROM orders ORDER BY rowid DESC LIMIT 8").fetchall()
         )
         storage = rows_to_dicts(conn.execute("SELECT * FROM storage_locations").fetchall())
         total_cap = sum(s["capacity_kg"] for s in storage) or 1
@@ -89,7 +89,7 @@ def get_inventory() -> Dict[str, Any]:
 
 def get_orders() -> Dict[str, Any]:
     with db_session() as conn:
-        orders = rows_to_dicts(conn.execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall())
+        orders = rows_to_dicts(conn.execute("SELECT * FROM orders ORDER BY rowid DESC").fetchall())
         return {"orders": orders}
 
 
@@ -142,6 +142,9 @@ def place_order(
         listing = conn.execute("SELECT * FROM listings WHERE id = ?", (listing_id,)).fetchone()
         if not listing:
             raise ValueError(f"Listing '{listing_id}' not found.")
+        min_kg = listing["min_order_kg"] or 0
+        if quantity_kg < min_kg:
+            raise ValueError(f"Minimum order for {listing['product_name']} is {min_kg:g} kg.")
         if listing["available_kg"] < quantity_kg:
             raise ValueError(
                 f"Insufficient stock for {listing['product_name']}: requested {quantity_kg} kg, available {listing['available_kg']} kg."
@@ -356,7 +359,7 @@ def get_farms() -> Dict[str, Any]:
 
 def get_shipments() -> Dict[str, Any]:
     with db_session() as conn:
-        shipments = rows_to_dicts(conn.execute("SELECT * FROM shipments ORDER BY started_at DESC").fetchall())
+        shipments = rows_to_dicts(conn.execute("SELECT * FROM shipments ORDER BY rowid DESC").fetchall())
         for s in shipments:
             s["tracking_points"] = rows_to_dicts(
                 conn.execute(

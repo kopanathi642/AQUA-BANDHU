@@ -225,7 +225,8 @@ window.openCheckout = function (id) {
   document.getElementById("co-title").textContent = `${item.product_name}`;
   document.getElementById("co-meta").textContent = `${item.farm_name || "Verified Farm"} · ${fmtINR(item.price_per_kg)}/kg · ${fmtNum(item.available_kg)} kg available`;
   const qtyInput = document.getElementById("co-qty");
-  qtyInput.value = Math.min(200, item.available_kg);
+  qtyInput.min = item.min_order_kg || 1;
+  qtyInput.value = Math.max(item.min_order_kg || 1, Math.min(200, item.available_kg));
   qtyInput.max = item.available_kg;
   updateSummaryTotal();
   document.getElementById("checkout-modal").classList.add("open");
