@@ -1,40 +1,112 @@
 import os
 import sqlite3
+import threading
 from contextlib import contextmanager
 from typing import Any, Dict, List
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "aquabandhu.db")
+# Override with AQUA_DB_PATH to run against a different database file (tests, staging, production).
+DB_PATH = os.environ.get("AQUA_DB_PATH", os.path.join(BASE_DIR, "aquabandhu.db"))
+
+# One writer at a time inside this process; SQLite's own lock covers other processes.
+_write_lock = threading.RLock()
 
 
 def get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=15.0)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=15.0, isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA busy_timeout=15000;")
     conn.execute("PRAGMA foreign_keys=OFF;")
     return conn
 
 
 @contextmanager
 def db_session():
+    """Open a connection and run everything inside it as ONE atomic write transaction.
+
+    BEGIN IMMEDIATE takes the write lock up front, so a stock check and the stock update that
+    follows it can never interleave with another request (no overselling, no lost updates).
+    Any exception rolls the whole unit of work back.
+    """
+    conn = get_connection()
+    with _write_lock:
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            yield conn
+            conn.execute("COMMIT")
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+
+@contextmanager
+def read_session():
+    """Read-only connection (no write lock); WAL lets reads run alongside a writer."""
     conn = get_connection()
     try:
         yield conn
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
     finally:
         conn.close()
+
+
+def check_db() -> bool:
+    try:
+        with read_session() as conn:
+            conn.execute("SELECT 1").fetchone()
+        return True
+    except sqlite3.Error:
+        return False
 
 
 def rows_to_dicts(rows: List[sqlite3.Row]) -> List[Dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+INDEXES = """
+CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS idx_ai_logs_order ON ai_activity_logs(order_id);
+CREATE INDEX IF NOT EXISTS idx_tracking_shipment ON tracking_points(shipment_id, id);
+CREATE INDEX IF NOT EXISTS idx_shipments_order ON shipments(order_id);
+CREATE INDEX IF NOT EXISTS idx_shipments_status ON shipments(status);
+CREATE INDEX IF NOT EXISTS idx_inventory_name ON inventory(name);
+CREATE INDEX IF NOT EXISTS idx_listings_product ON listings(product_name);
+CREATE INDEX IF NOT EXISTS idx_quality_order ON quality_inspections(order_id);
+CREATE INDEX IF NOT EXISTS idx_negotiation_request ON negotiation_rounds(request_id, round_no);
+"""
+
+# Columns added after the first release; init_db adds any that an older aquabandhu.db is missing.
+MIGRATIONS = {
+    "procurement_requests": [
+        ("trigger_source", "TEXT DEFAULT 'manual'"),
+        ("target_price", "REAL"),
+        ("ceiling_price", "REAL"),
+        ("first_ask_avg", "REAL"),
+        ("awarded_kg", "REAL DEFAULT 0"),
+        ("awarded_json", "TEXT"),
+        ("savings_inr", "REAL DEFAULT 0"),
+        ("received_at", "TEXT"),
+    ],
+}
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, cols in MIGRATIONS.items():
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        for name, ddl in cols:
+            if name not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+
 def init_db() -> None:
-    """Create tables if they do not already exist (non-destructive for existing aquabandhu.db)."""
-    with db_session() as conn:
+    """Create tables and indexes if they do not already exist (non-destructive for existing aquabandhu.db)."""
+    conn = get_connection()
+    try:
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -239,6 +311,18 @@ def init_db() -> None:
                 created_at TEXT
             );
 
+            CREATE TABLE IF NOT EXISTS negotiation_rounds (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                request_id TEXT NOT NULL,
+                supplier_id TEXT NOT NULL,
+                supplier_name TEXT NOT NULL,
+                round_no INTEGER NOT NULL,
+                supplier_ask REAL NOT NULL,
+                buyer_offer REAL NOT NULL,
+                outcome TEXT NOT NULL,
+                created_at TEXT
+            );
+
             CREATE TABLE IF NOT EXISTS audit_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 actor TEXT NOT NULL,
@@ -250,3 +334,7 @@ def init_db() -> None:
             );
             """
         )
+        _migrate(conn)
+        conn.executescript(INDEXES)
+    finally:
+        conn.close()

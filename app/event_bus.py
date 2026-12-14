@@ -27,7 +27,8 @@ class EventBus:
             clients = list(self._connections)
         for ws in clients:
             try:
-                await ws.send_text(message)
+                # A slow or frozen browser tab must not hold up updates for everyone else.
+                await asyncio.wait_for(ws.send_text(message), timeout=5.0)
             except Exception:
                 dead.add(ws)
         if dead:

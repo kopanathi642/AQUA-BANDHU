@@ -2,6 +2,22 @@ from datetime import datetime
 from app.database import db_session
 
 
+EXTRA_AGENTS = [
+    ("agt_optimizer", "Inventory Optimizer", "Forecast, reorder point & order size per product", "Running", 100,
+     "Checking every product's reorder point", "Plans every 60 s", "Just now"),
+    ("agt_suppliers", "Supplier Agents", "One bargaining agent per partner farm", "Idle", 100,
+     "Waiting for a purchase request", "4 farms", "Just now"),
+]
+
+
+def ensure_agents() -> None:
+    """Add agents introduced after the first release to an existing database."""
+    with db_session() as conn:
+        conn.executemany(
+            "INSERT OR IGNORE INTO ai_agents (id, name, role, status, progress_pct, current_task, last_metric, last_active) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", EXTRA_AGENTS)
+
+
 def seed_if_empty() -> None:
     """Seed minimal defaults only if aquabandhu.db is empty."""
     with db_session() as conn:
