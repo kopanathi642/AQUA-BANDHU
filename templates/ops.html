@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aqua Bandhu Ops — AI Cold-Chain Command Center</title>
+  <link rel="stylesheet" href="/static/css/ops.css" />
+  <link rel="stylesheet" href="/static/css/fx.css" />
+</head>
+<body>
+  <canvas id="ocean-canvas"></canvas>
+  <div class="aurora-orb" style="width:420px;height:420px;background:#0ea5e9;top:-120px;right:10%"></div>
+  <div class="aurora-orb" style="width:360px;height:360px;background:#14b8a6;bottom:-100px;left:18%;animation-delay:-6s"></div>
+  <aside class="sidebar" style="z-index:20">
+    <a class="brand" href="/">
+      <div class="brand-icon">AI</div>
+      <div>
+        <h1>Aqua Bandhu Ops</h1>
+        <span>Cold-Chain Mission Control</span>
+      </div>
+    </a>
+
+    <div>
+      <div class="nav-group-label">Command</div>
+      <div class="side-nav">
+        <button class="side-btn active" data-tab="overview">Overview</button>
+        <button class="side-btn" data-tab="orders"><span>Orders Pipeline</span><span id="nav-orders-count" class="side-badge">0</span></button>
+        <button class="side-btn" data-tab="agents">7-Agent AI Mesh</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="nav-group-label">Warehouse &amp; Fleet</div>
+      <div class="side-nav">
+        <button class="side-btn" data-tab="inventory">Cold Storage</button>
+        <button class="side-btn" data-tab="shipments"><span>Fleet &amp; GPS</span><span id="nav-ship-count" class="side-badge">0</span></button>
+        <button class="side-btn" data-tab="farms">Farms &amp; Ponds</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="nav-group-label">Intelligence</div>
+      <div class="side-nav">
+        <button class="side-btn" data-tab="procurement">Procurement</button>
+        <button class="side-btn" data-tab="prices">Market Prices</button>
+        <button class="side-btn" data-tab="audit">Audit Ledger</button>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <a class="ext-link" href="/buyer" target="_blank">Open Buyer Site ↗</a>
+      <a class="ext-link secondary" href="/split">Side-by-Side Sync</a>
+    </div>
+  </aside>
+
+  <main class="main" style="position:relative;z-index:10">
+    <header class="topbar">
+      <div class="page-title">
+        <h2 id="page-h2">Command Overview</h2>
+        <p id="page-sub">Real-time supply chain telemetry &amp; 7-agent AI stream</p>
+      </div>
+      <div id="sync-pill" class="sync-pill offline">
+        <span class="pulse-dot"></span>
+        <span id="sync-text">CONNECTING...</span>
+      </div>
+    </header>
+
+    <section id="ops-content" class="content"></section>
+  </main>
+
+  <div id="toast-container"></div>
+  <script src="/static/js/fx.js"></script>
+  <script src="/static/js/ops.js"></script>
+</body>
+</html>

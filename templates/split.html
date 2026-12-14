@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aqua Bandhu AI — Live Dual-Website Sync</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+      background: #030b14;
+      color: #eaf4ff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .bar {
+      height: 46px;
+      padding: 0 16px;
+      background: #071424;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+    }
+    .bar-left { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+    .bar a {
+      text-decoration: none;
+      color: #38bdf8;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .bar a:hover { background: rgba(56, 189, 248, 0.12); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #34d399;
+      background: rgba(52, 211, 153, 0.14);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; }
+    .frames {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      background: rgba(56, 189, 248, 0.28);
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #040d18;
+    }
+    @media (max-width: 960px) {
+      .frames { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <div class="bar-left">
+      <a href="/">← Portal Hub</a>
+      <span>Aqua Bandhu Dual-Website Live Sync</span>
+      <span class="badge"><span class="dot"></span> WebSocket Connected</span>
+    </div>
+    <div style="display:flex;gap:8px">
+      <a href="/buyer" target="_blank">Buyer ↗</a>
+      <a href="/ops" target="_blank">AI Ops ↗</a>
+    </div>
+  </div>
+  <div class="frames">
+    <iframe src="/buyer" title="Buyer Seafood Market"></iframe>
+    <iframe src="/ops" title="AI Operations Console"></iframe>
+  </div>
+</body>
+</html>

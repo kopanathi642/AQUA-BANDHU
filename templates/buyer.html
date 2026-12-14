@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aqua Bandhu Market — Export-Grade Seafood Exchange</title>
+  <link rel="stylesheet" href="/static/css/buyer.css" />
+  <link rel="stylesheet" href="/static/css/fx.css" />
+</head>
+<body>
+  <div class="live-ticker" style="background:#051526;color:#dbeafe;border-bottom:1px solid rgba(56,189,248,0.18)">
+    <div id="buyer-ticker-track" class="live-ticker-track">
+      <span>● LIVE COLD-CHAIN EXCHANGE</span>
+      <span>VANNAMEI PRAWNS ₹420/kg <span class="ticker-up">+5.2%</span></span>
+      <span>TIGER PRAWNS ₹620/kg <span class="ticker-up">+3.1%</span></span>
+      <span>TILAPIA ₹220/kg <span class="ticker-dn">-2.4%</span></span>
+      <span>AVG REEFER TEMP <span class="ticker-up">-2.1°C</span></span>
+      <span>● LIVE COLD-CHAIN EXCHANGE</span>
+      <span>VANNAMEI PRAWNS ₹420/kg <span class="ticker-up">+5.2%</span></span>
+      <span>TIGER PRAWNS ₹620/kg <span class="ticker-up">+3.1%</span></span>
+      <span>TILAPIA ₹220/kg <span class="ticker-dn">-2.4%</span></span>
+      <span>AVG REEFER TEMP <span class="ticker-up">-2.1°C</span></span>
+    </div>
+  </div>
+  <header class="navbar">
+    <a class="brand" href="/">
+      <div class="brand-mark">AB</div>
+      <div>
+        <h1>Aqua Bandhu Market</h1>
+        <span>Direct Ocean-to-Buyer Seafood Exchange</span>
+      </div>
+    </a>
+
+    <nav class="nav-links">
+      <button class="nav-pill active" data-tab="market">Marketplace</button>
+      <button class="nav-pill" data-tab="orders">Track Orders</button>
+      <button class="nav-pill" data-tab="prices">Live Prices</button>
+    </nav>
+
+    <div class="nav-right">
+      <div id="sync-chip" class="sync-chip offline">
+        <span class="sync-dot"></span>
+        <span id="sync-text">Connecting...</span>
+      </div>
+      <a class="ops-link" href="/ops" target="_blank">AI Ops Console ↗</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero reveal revealed">
+      <img class="hero-bg ken-burns" src="/static/assets/hero_seafood.png" alt="Fresh export seafood on ice" />
+      <div class="hero-scrim"></div>
+      <div class="hero-left">
+        <div class="hero-eyebrow">● Verified Cold-Chain Exchange</div>
+        <h2>Ocean-Fresh Seafood, <span>Orchestrated by AI</span></h2>
+        <p>Source APEDA-grade prawns, fish, and crabs straight from Andhra coastal farms. Every order triggers autonomous inventory locking, escrow verification, QC inspection, and live GPS reefer dispatch.</p>
+        <div class="hero-cta-row">
+          <button class="btn-hero btn-shimmer" onclick="document.getElementById('market-grid').scrollIntoView({behavior:'smooth'})">Browse Live Catch</button>
+          <a class="btn-hero-ghost" href="/split">Watch Live Sync →</a>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="glass-stats">
+          <div class="g-stat"><div class="lbl">Live Cold Stock</div><div id="stat-stock" class="val">—</div><div class="hint">Ready for dispatch</div></div>
+          <div class="g-stat"><div class="lbl">Active Orders</div><div id="stat-orders" class="val">—</div><div class="hint">AI-orchestrated</div></div>
+          <div class="g-stat"><div class="lbl">Avg Reefer Temp</div><div id="stat-temp" class="val">-2.1°C</div><div class="hint">HACCP compliant</div></div>
+          <div class="g-stat"><div class="lbl">Verified Lots</div><div id="stat-listings" class="val">—</div><div class="hint">Direct farm lots</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-market">
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input id="search-input" type="text" placeholder="Search Vannamei, Tiger Prawns, Seabass, or farm..." />
+        </div>
+        <div class="filter-pills">
+          <button class="filter-pill active" data-cat="all">All Catch</button>
+          <button class="filter-pill" data-cat="prawns">Prawns</button>
+          <button class="filter-pill" data-cat="fish">Fresh Fish</button>
+          <button class="filter-pill" data-cat="shellfish">Crab &amp; Shellfish</button>
+        </div>
+      </div>
+      <div id="market-grid" class="market-grid"></div>
+    </section>
+
+    <section id="view-orders" class="hidden">
+      <div class="section-card">
+        <h3>Live Order &amp; Cold-Chain Tracker</h3>
+        <div id="order-track-list" class="order-track-list"></div>
+      </div>
+    </section>
+
+    <section id="view-prices" class="hidden">
+      <div class="section-card">
+        <h3>Exchange Reference Prices</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>Product</th><th>Market</th><th>Farm Gate</th><th>Global</th><th>7d Change</th><th>Source</th></tr>
+            </thead>
+            <tbody id="prices-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="checkout-modal" class="modal-backdrop">
+    <form class="modal" onsubmit="submitOrder(event)">
+      <img id="co-photo" class="modal-photo" src="/static/assets/vannamei_prawns.jpg" alt="Selected seafood" />
+      <div class="modal-inner">
+        <div>
+          <h3 id="co-title">Place Order</h3>
+          <p id="co-meta" style="font-size:12.5px;color:var(--muted);margin-top:3px"></p>
+        </div>
+        <div class="field">
+          <label>Buyer Organization</label>
+          <input id="co-buyer" type="text" value="Dubai Seafood LLC" required />
+        </div>
+        <div class="field">
+          <label>Quantity (kg)</label>
+          <input id="co-qty" type="number" min="1" step="10" required />
+          <div class="qty-chips">
+            <button type="button" class="qty-chip" onclick="setQuickQty(100)">100 kg</button>
+            <button type="button" class="qty-chip" onclick="setQuickQty(250)">250 kg</button>
+            <button type="button" class="qty-chip" onclick="setQuickQty(500)">500 kg</button>
+          </div>
+        </div>
+        <div class="order-summary">
+          <span>Estimated Total</span>
+          <strong id="co-total">₹0</strong>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" onclick="closeCheckout()">Cancel</button>
+          <button type="submit" class="btn-buy btn-shimmer">Confirm &amp; Dispatch AI</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="/static/js/fx.js"></script>
+  <script src="/static/js/buyer.js"></script>
+</body>
+</html>

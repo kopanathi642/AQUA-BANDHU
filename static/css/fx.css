@@ -1,0 +1,150 @@
+/* Shared Premium Motion & Effects Layer */
+
+.fx-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  border-radius: inherit;
+  z-index: 6;
+}
+
+.tilt-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.22s cubic-bezier(.22,1,.36,1), box-shadow 0.28s ease, border-color 0.25s ease !important;
+  will-change: transform;
+}
+
+/* Staggered Entrance */
+@keyframes fadeSlideUp {
+  0% { opacity: 0; transform: translateY(22px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.reveal {
+  opacity: 0;
+}
+
+.reveal.revealed {
+  animation: fadeSlideUp 0.58s cubic-bezier(.22,1,.36,1) forwards;
+}
+
+/* Shimmer Sweep Button */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.42) 50%, transparent 100%);
+  transform: skewX(-22deg);
+  transition: none;
+}
+
+.btn-shimmer:hover::after {
+  animation: shimmerSweep 0.72s ease;
+}
+
+@keyframes shimmerSweep {
+  0% { left: -120%; }
+  100% { left: 160%; }
+}
+
+/* Live Ticker Marquee */
+.live-ticker {
+  overflow: hidden;
+  white-space: nowrap;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.live-ticker-track {
+  display: inline-flex;
+  gap: 34px;
+  padding-right: 34px;
+  animation: tickerScroll 28s linear infinite;
+}
+
+.live-ticker:hover .live-ticker-track {
+  animation-play-state: paused;
+}
+
+@keyframes tickerScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.ticker-up { color: #34d399; }
+.ticker-dn { color: #fb7185; }
+.ticker-sep { opacity: 0.35; }
+
+/* Animated Hero Slow Drift */
+@keyframes kenBurns {
+  0% { transform: scale(1.02) translate(0, 0); }
+  50% { transform: scale(1.1) translate(-1%, -1%); }
+  100% { transform: scale(1.02) translate(0, 0); }
+}
+
+.ken-burns {
+  animation: kenBurns 22s ease-in-out infinite;
+}
+
+/* Floating Aurora Orbs */
+.aurora-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(88px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.38;
+  animation: floatOrb 16s ease-in-out infinite alternate;
+}
+
+@keyframes floatOrb {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(45px, -35px) scale(1.15); }
+}
+
+/* Interactive Background Canvas */
+#ocean-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Glowing Animated Border */
+@keyframes glowBorder {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(56,189,248,0.22), 0 18px 44px rgba(0,0,0,0.42); }
+  50% { box-shadow: 0 0 0 1px rgba(45,212,191,0.52), 0 22px 54px rgba(14,165,233,0.18); }
+}
+
+.glow-card {
+  animation: glowBorder 4.5s ease-in-out infinite;
+}
+
+/* Custom Sleek Scrollbar */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.28); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(45, 212, 191, 0.5); }
+
+/* Tab Content Transition */
+.tab-enter {
+  animation: fadeSlideUp 0.38s cubic-bezier(.22,1,.36,1) both;
+}

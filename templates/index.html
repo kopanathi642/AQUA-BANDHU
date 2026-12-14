@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aqua Bandhu AI — Connected Dual Websites</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/fx.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(14,165,233,0.22) 0%, transparent 42%),
+        radial-gradient(circle at 82% 88%, rgba(20,184,166,0.18) 0%, transparent 42%),
+        #030912;
+      color: #eef6ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 22px;
+    }
+    .wrap { max-width: 1120px; width: 100%; }
+    .hero { text-align: center; margin-bottom: 34px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: "JetBrains Mono", monospace;
+      padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.38); color: #34d399;
+      margin-bottom: 16px; letter-spacing: 0.7px; text-transform: uppercase;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; }
+    h1 { font-family: "Space Grotesk", sans-serif; font-size: clamp(34px, 5vw, 52px); font-weight: 700; letter-spacing: -1.1px; margin-bottom: 12px; }
+    h1 span { background: linear-gradient(90deg, #38bdf8, #2dd4bf); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .sub { color: #8fb0cc; font-size: 15.5px; max-width: 650px; margin: 0 auto; line-height: 1.55; }
+
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 22px; margin-bottom: 24px; }
+    .card {
+      position: relative;
+      height: 330px;
+      border-radius: 24px;
+      overflow: hidden;
+      text-decoration: none;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 28px;
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.48);
+      transition: transform 0.3s cubic-bezier(.22,1,.36,1), border-color 0.3s ease;
+    }
+    .card:hover { transform: translateY(-6px); border-color: rgba(56,189,248,0.65); }
+    .card img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      transition: transform 0.7s cubic-bezier(.22,1,.36,1);
+    }
+    .card:hover img { transform: scale(1.07); }
+    .scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(3,10,20,0.18) 0%, rgba(3,12,24,0.72) 55%, rgba(3,12,24,0.96) 100%);
+    }
+    .card-content { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
+    .tag {
+      font-family: "JetBrains Mono", monospace; font-size: 10.5px; font-weight: 700;
+      letter-spacing: 0.9px; text-transform: uppercase; color: #5eead4;
+    }
+    .card h2 { font-family: "Space Grotesk", sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.4px; }
+    .card p { font-size: 13.5px; color: rgba(232,244,255,0.85); line-height: 1.5; max-width: 420px; }
+    .cta {
+      margin-top: 8px; display: inline-flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 800; color: #031524;
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      padding: 10px 18px; border-radius: 11px; width: fit-content;
+    }
+
+    .sync-bar {
+      background: rgba(9,24,42,0.75); border: 1px solid rgba(56,189,248,0.22);
+      border-radius: 18px; padding: 20px 24px; backdrop-filter: blur(14px);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .sync-bar h3 { font-family: "Space Grotesk", sans-serif; font-size: 16px; margin-bottom: 3px; }
+    .sync-bar p { font-size: 13px; color: #8fb0cc; }
+    .split-btn {
+      text-decoration: none; color: #fff; font-size: 13px; font-weight: 800;
+      padding: 11px 20px; border-radius: 11px; border: 1px solid rgba(56,189,248,0.45);
+      background: rgba(56,189,248,0.14); transition: all 0.18s ease;
+    }
+    .split-btn:hover { background: rgba(56,189,248,0.25); }
+  </style>
+</head>
+<body>
+  <canvas id="ocean-canvas"></canvas>
+  <div class="aurora-orb" style="width:480px;height:480px;background:#0ea5e9;top:-140px;left:-100px"></div>
+  <div class="aurora-orb" style="width:420px;height:420px;background:#14b8a6;bottom:-120px;right:-80px;animation-delay:-7s"></div>
+  <div class="wrap" style="position:relative;z-index:10">
+    <header class="hero">
+      <div class="pill"><span class="dot"></span> Live WebSocket Bridge Active</div>
+      <h1>Aqua Bandhu <span>AI</span></h1>
+      <p class="sub">Two connected, purpose-built websites powered by a single real-time seafood supply chain engine. Place an order on the Buyer Market and watch the AI Command Center dispatch live.</p>
+    </header>
+
+    <section class="cards">
+      <a class="card tilt-card glow-card reveal" href="/buyer" target="_blank">
+        <img class="ken-burns" src="/static/assets/hero_seafood.png" alt="Buyer Seafood Market" />
+        <div class="scrim"></div>
+        <div class="card-content">
+          <div class="tag">Website 01 · /buyer</div>
+          <h2>Buyer Seafood Market</h2>
+          <p>Luxury ocean-to-buyer storefront with real catch photography, live cold-storage availability, quick-qty checkout, and a 5-step tracker.</p>
+          <span class="cta btn-shimmer">Enter Buyer Market ↗</span>
+        </div>
+      </a>
+
+      <a class="card tilt-card glow-card reveal" href="/ops" target="_blank">
+        <img class="ken-burns" src="/static/assets/hero_ops.png" alt="AI Operations Console" />
+        <div class="scrim"></div>
+        <div class="card-content">
+          <div class="tag">Website 02 · /ops</div>
+          <h2>AI Operations Console</h2>
+          <p>Futuristic mission control featuring live NH-16 route corridor map, sparkline KPIs, 7-agent AI terminal, and warehouse Stock In/Out.</p>
+          <span class="cta btn-shimmer">Enter Ops Console ↗</span>
+        </div>
+      </a>
+    </section>
+
+    <div class="sync-bar">
+      <div>
+        <h3>Watch Both Websites Interact in Real Time</h3>
+        <p>Launch the Side-by-Side Sync view to order seafood on the left and watch the 7-agent AI pipeline respond instantly on the right.</p>
+      </div>
+      <a class="split-btn btn-shimmer" href="/split">Open Live Split View →</a>
+    </div>
+  </div>
+  <script src="/static/js/fx.js"></script>
+  <script>
+    window.AquaFX.initOceanCanvas("ocean-canvas");
+    window.AquaFX.attachTilt(".tilt-card");
+    window.AquaFX.staggerReveal(".reveal");
+  </script>
+</body>
+</html>
