@@ -29,9 +29,12 @@
   100% { opacity: 1; transform: translateY(0); }
 }
 
-.reveal { opacity: 0; }
+.reveal {
+  opacity: 0;
+  animation: riseIn 0.48s var(--ease-out) forwards;
+}
 .reveal.revealed {
-  animation: riseIn 0.52s var(--ease-out) forwards;
+  animation: riseIn 0.48s var(--ease-out) forwards;
 }
 
 /* Refined Button Light Sweep */

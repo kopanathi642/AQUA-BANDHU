@@ -223,15 +223,22 @@ body {
 .order-title { font-family: "Plus Jakarta Sans", sans-serif; font-size: 15.5px; font-weight: 700; }
 .order-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 
-.stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.step { text-align: center; }
+.stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; position: relative; padding-top: 2px; }
+.step { text-align: center; position: relative; }
+.step::before {
+  content: ""; position: absolute; top: 12px; left: -50%; width: 100%; height: 2.5px;
+  background: var(--border-strong); z-index: 0;
+}
+.step:first-child::before { display: none; }
+.step.done::before, .step.active::before { background: var(--green); }
 .step-dot {
-  width: 24px; height: 24px; border-radius: 50%; margin: 0 auto 5px;
+  position: relative; z-index: 1;
+  width: 26px; height: 26px; border-radius: 50%; margin: 0 auto 6px;
   display: grid; place-items: center; font-size: 11px; font-weight: 700;
-  background: var(--subtle); color: var(--muted); border: 1.5px solid var(--border-strong);
+  background: var(--surface); color: var(--muted); border: 2px solid var(--border-strong);
 }
 .step.done .step-dot { background: var(--green); border-color: var(--green); color: #fff; }
-.step.active .step-dot { background: var(--teal); border-color: var(--teal); color: #fff; box-shadow: 0 0 0 4px rgba(15,118,110,0.14); }
+.step.active .step-dot { background: var(--teal); border-color: var(--teal); color: #fff; box-shadow: 0 0 0 4px rgba(13,122,114,0.16); }
 .step-lbl { font-size: 11px; font-weight: 600; color: var(--muted); }
 .step.done .step-lbl, .step.active .step-lbl { color: var(--ink); }
 

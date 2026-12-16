@@ -209,6 +209,12 @@ function getStepIndex(status = "") {
 }
 
 function renderOrders() {
+  const stage = document.getElementById("buyer-transport-stage");
+  if (stage && window.Aqua3D) {
+    stage.innerHTML = window.Aqua3D.renderTransportStage(
+      buyerState.orders.filter((o) => o.status === "IN_TRANSIT").map((o) => ({ truck_number: o.truck_id || "AP-31-TC-4021", status: "In Transit", temp_c: -2.1 }))
+    );
+  }
   const wrap = document.getElementById("order-track-list");
   const steps = ["Confirmed", "Escrow Paid", "QC Passed", "In Transit", "Delivered"];
 
@@ -244,6 +250,9 @@ function renderOrders() {
       </div>`;
     })
     .join("");
+  if (window.AquaFX) {
+    window.AquaFX.staggerReveal("#view-orders .reveal");
+  }
 }
 
 function renderPrices() {

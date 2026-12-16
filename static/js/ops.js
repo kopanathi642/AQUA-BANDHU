@@ -169,6 +169,7 @@ function renderPlanner() {
   if (!p) return `<p class="card-desc">Loading the stock plan…</p>`;
   const s = p.summary;
   return `
+    ${window.Aqua3D ? window.Aqua3D.renderMiniBot("command", "3D Inventory Optimizer Bot", "Automatically checks reorder points, safety stock, and EOQ to prevent stockouts.") : ""}
     <div class="simple-grid">
       <div class="simple-card"><div class="simple-card-top"><h4>Restock now</h4>${statusBadge("Restock now")}</div><p><strong>${s.restock_now}</strong> product(s) below their reorder point</p></div>
       <div class="simple-card"><div class="simple-card-top"><h4>Watch</h4>${statusBadge("Watch")}</div><p><strong>${s.watch}</strong> product(s) getting close</p></div>
@@ -242,6 +243,7 @@ function renderDeals() {
       </div>`;
   };
   return `
+    ${window.Aqua3D ? window.Aqua3D.renderMiniBot("negotiator", "3D Supplier Negotiation Bot", "Bargains live with every partner farm over up to 6 rounds to win the lowest price.") : ""}
     <form class="form-stack" onsubmit="startDeal(event)" style="display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end">
       <div class="field"><label>Buy which seafood?</label><select name="product_name">${items.map((i) => `<option value="${esc(i.name)}">${esc(i.name)}</option>`).join("")}</select></div>
       <div class="field"><label>How many kg?</label><input type="number" name="quantity_kg" min="1" value="500" required /></div>
@@ -336,7 +338,7 @@ function renderTwin() {
         </table>
       </div>`;
   }
-  return `${live}${form}${result}`;
+  return `${window.Aqua3D ? window.Aqua3D.renderMiniBot("command", "3D Digital Twin Simulator", "Test demand surges, price shifts, or fewer trucks without touching live stock.") : ""}${live}${form}${result}`;
 }
 
 function renderOrderCard(o) {
@@ -367,16 +369,25 @@ function renderPage() {
 
   if (ops.tab === "home") {
     root.innerHTML = `
-      <section class="welcome-bar reveal">
-        <div>
-          <h2>Welcome back to Operations</h2>
-          <p>Everything is running smoothly and connected live to the Buyer website.</p>
+      <section class="hero-3d-wrap reveal">
+        <div style="position:relative;z-index:2">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#5eead4;margin-bottom:8px">● 7 AI BOTS &amp; DUAL 3D FLEET LIVE</div>
+          <h2 style="font-family:'Plus Jakarta Sans',sans-serif;font-size:28px;font-weight:800;letter-spacing:-0.6px;margin-bottom:8px">Welcome back to Operations</h2>
+          <p style="font-size:13.8px;color:rgba(232,244,255,0.86);max-width:520px;margin-bottom:18px">Your autonomous 3D bots monitor stock, bargain with farms, verify quality, and guide refrigerated trucks &amp; cargo vessels live with the Buyer site.</p>
+          <div class="welcome-actions">
+            <button class="btn-primary btn-shimmer" style="background:#ffffff;color:#0b2545" onclick="openStockModal()">+ Add New Stock</button>
+            <button class="btn-outline" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.28)" onclick="switchTab('orders')">View All Orders</button>
+          </div>
         </div>
-        <div class="welcome-actions">
-          <button class="btn-primary btn-shimmer" onclick="openStockModal()">+ Add New Stock</button>
-          <button class="btn-outline" onclick="switchTab('orders')">View All Orders</button>
+        <div class="hero-3d-mascot">
+          <div class="hero-3d-mascot-frame">
+            <img src="/static/assets/bot_command.jpg" alt="3D AI Command Bot" />
+          </div>
+          <span class="mascot-chip">AI Ops Bot · Online</span>
         </div>
       </section>
+
+      ${window.Aqua3D ? window.Aqua3D.renderTransportStage(ops.shipments) : ""}
 
       <section class="kpi-grid">
         <div class="kpi-card reveal">
@@ -495,6 +506,7 @@ function renderPage() {
     let body = "";
     if (ops.moreTab === "trucks") {
       body = `
+        ${window.Aqua3D ? `<div style="margin-bottom:16px">${window.Aqua3D.renderTransportStage(ops.shipments)}</div>` : ""}
         <div class="simple-grid">
           ${ops.shipments.map((s) => `
             <div class="simple-card">
@@ -532,7 +544,7 @@ function renderPage() {
           </table>
         </div>`;
     } else if (ops.moreTab === "helpers") {
-      body = `
+      body = window.Aqua3D ? window.Aqua3D.renderBotSquad(ops.agents) : `
         <div class="simple-grid">
           ${ops.agents.map((a) => `
             <div class="simple-card">
